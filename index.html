@@ -288,15 +288,73 @@ function moveEl(el,dx,dy){if(!dx&&!dy)return;const t=tagOf(el),add=(a,d)=>el.set
     if(t==='line'){add('x1',dx);add('y1',dy);add('x2',dx);add('y2',dy);return;}
   }
   setM(el,new DOMMatrix().translate(dx,dy).multiply(localM(el)));}
-function resizeEl(el,B,N){const t=tagOf(el),sx=B.w?N.w/B.w:1,sy=B.h?N.h/B.h:1,set=(a,v)=>el.setAttribute(a,r2(v));
-  if(!hasT(el)){
-    if(t==='rect'||t==='image'){set('x',N.x);set('y',N.y);set('width',N.w);set('height',N.h);return;}
-    if(t==='ellipse'){set('cx',N.x+N.w/2);set('cy',N.y+N.h/2);set('rx',N.w/2);set('ry',N.h/2);return;}
-    if(t==='circle'){set('cx',N.x+N.w/2);set('cy',N.y+N.h/2);set('r',(N.w+N.h)/4);return;}
-    if(t==='line'){const mx=x=>N.x+(x-B.x)*sx,my=y=>N.y+(y-B.y)*sy;
-      set('x1',mx(num(el,'x1')));set('y1',my(num(el,'y1')));set('x2',mx(num(el,'x2')));set('y2',my(num(el,'y2')));return;}
-  }
-  const m=new DOMMatrix().translate(N.x,N.y).scale(sx,sy).translate(-B.x,-B.y);setM(el,m.multiply(localM(el)));}
+/* Resizing keeps stroke widths: the scale is written into the shape's own geometry (x/width, points, path data…) instead of a transform.
+   Groups pass the scale down to their children. Only when that is impossible (rotated/skewed transforms, user-space gradients or
+   clip paths, <use>, text…) does the element get a scale transform, and its stroke widths are divided by the scale to compensate. */
+const near=(a,b)=>Math.abs(a-b)<1e-7*Math.max(1,Math.abs(a),Math.abs(b));
+const isAxis=m=>near(m.b,0)&&near(m.c,0);
+function refsUserSpace(el){const cs=getComputedStyle(el),vals=[...Array.from(el.attributes,a=>a.value),cs.fill,cs.stroke,cs.clipPath,cs.mask,cs.filter];
+  for(const v of vals){if(!v||!v.includes('url('))continue;
+    for(const m of v.matchAll(/url\(\s*['"]?#([^'")\s]+)/g)){let r=document.getElementById(m[1]);if(!r)continue;const t=tagOf(r);
+      if(t!=='lineargradient'&&t!=='radialgradient')return true;
+      for(let i=0;r&&i<5;i++){const u=r.getAttribute('gradientUnits');if(u)return u==='userSpaceOnUse';const h=(r.getAttribute('href')||r.getAttribute('xlink:href')||'').slice(1);r=h&&document.getElementById(h);}}}
+  return false;}
+function compensateStroke(el,f){if(near(f,1))return;
+  for(const n of[el,...el.querySelectorAll('*')]){if(n.closest('defs,clipPath,mask,pattern,symbol,marker')||['g','a','switch'].includes(tagOf(n))||NONVISUAL.includes(tagOf(n)))continue;
+    const cs=getComputedStyle(n);if(cs.stroke&&cs.stroke!=='none')setP(n,'stroke-width',String(Math.round(parseFloat(cs.strokeWidth)/f*1e4)/1e4));}}
+/* Exact conversion of one elliptical arc to cubic Béziers (SVG spec, appendix B.2.4). */
+function arcToCubics(p0,g){const p1=endP(g);let rx=Math.abs(g.rx),ry=Math.abs(g.ry);
+  if(!rx||!ry||(p0.x===p1.x&&p0.y===p1.y))return[{c:'L',p:[{...p1}]}];
+  const phi=g.rot*Math.PI/180,cs=Math.cos(phi),sn=Math.sin(phi),dx=(p0.x-p1.x)/2,dy=(p0.y-p1.y)/2,x1=cs*dx+sn*dy,y1=-sn*dx+cs*dy;
+  const lam=x1*x1/(rx*rx)+y1*y1/(ry*ry);if(lam>1){const k=Math.sqrt(lam);rx*=k;ry*=k;}
+  let co=Math.sqrt(Math.max(0,(rx*rx*ry*ry-rx*rx*y1*y1-ry*ry*x1*x1)/(rx*rx*y1*y1+ry*ry*x1*x1)));if(g.laf===g.sf)co=-co;
+  const cxp=co*rx*y1/ry,cyp=-co*ry*x1/rx,cx=cs*cxp-sn*cyp+(p0.x+p1.x)/2,cy=sn*cxp+cs*cyp+(p0.y+p1.y)/2;
+  const ang=(ux,uy,vx,vy)=>Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy),t1=ang(1,0,(x1-cxp)/rx,(y1-cyp)/ry);
+  let dt=ang((x1-cxp)/rx,(y1-cyp)/ry,(-x1-cxp)/rx,(-y1-cyp)/ry);if(!g.sf&&dt>0)dt-=2*Math.PI;else if(g.sf&&dt<0)dt+=2*Math.PI;
+  const n=Math.max(1,Math.ceil(Math.abs(dt)/(Math.PI/2)-1e-9)),d=dt/n,k=4/3*Math.tan(d/4),out=[];
+  const pt=t=>({x:cx+rx*Math.cos(t)*cs-ry*Math.sin(t)*sn,y:cy+rx*Math.cos(t)*sn+ry*Math.sin(t)*cs});
+  const dv=t=>({x:-rx*Math.sin(t)*cs-ry*Math.cos(t)*sn,y:-rx*Math.sin(t)*sn+ry*Math.cos(t)*cs});
+  for(let i=0;i<n;i++){const a=t1+i*d,b=a+d,A=pt(a),B=pt(b),da=dv(a),db=dv(b);
+    out.push({c:'C',p:[{x:A.x+k*da.x,y:A.y+k*da.y},{x:B.x-k*db.x,y:B.y-k*db.y},i===n-1?{...p1}:B]});}
+  return out;}
+function bakePath(el,L){let segs;try{segs=parseD(el.getAttribute('d'));}catch(_){return false;}
+  const sx=L.a,sy=L.d,uni=near(Math.abs(sx),Math.abs(sy)),flip=sx*sy<0;
+  if(!uni)segs=segs.flatMap((g,j)=>g.c==='A'&&!near(((g.rot%180)+180)%180,0)&&!near(((g.rot%180)+180)%180,90)?arcToCubics(endP(segs[j-1]),g):[g]);
+  for(const g of segs){for(const q of g.p){q.x=sx*q.x+L.e;q.y=sy*q.y+L.f;}
+    if(g.c==='A'){const sw=near(((g.rot%180)+180)%180,90);g.rx*=Math.abs(sw?sy:sx);g.ry*=Math.abs(sw?sx:sy);if(flip){g.sf=1-g.sf;g.rot=-g.rot;}}}
+  el.setAttribute('d',serD(segs));return true;}
+function applyMatrix(el,M,keep=true){const t=tagOf(el),T=localM(el),L=T.inverse().multiply(M).multiply(T);
+  const fallback=()=>{setM(el,M.multiply(T));if(keep)compensateStroke(el,Math.sqrt(Math.abs(M.a*M.d-M.b*M.c))||1);};
+  if(!isAxis(L)||refsUserSpace(el))return fallback();
+  const sx=L.a,sy=L.d,X=x=>sx*x+L.e,Y=y=>sy*y+L.f,set=(a,v)=>el.setAttribute(a,r2(v)),n=a=>num(el,a);
+  const box=(xa,ya,wa,ha)=>{const x=X(n(xa)),y=Y(n(ya)),w=sx*n(wa),h=sy*n(ha);set(xa,Math.min(x,x+w));set(ya,Math.min(y,y+h));set(wa,Math.abs(w));set(ha,Math.abs(h));};
+  switch(t){
+    case'g':case'a':for(const c of[...el.children])if(!NONVISUAL.includes(tagOf(c)))applyMatrix(c,L,keep);return;
+    case'rect':{box('x','y','width','height');const rx=el.getAttribute('rx'),ry=el.getAttribute('ry');
+      if(rx!=null||ry!=null){const a=parseFloat(rx??ry)||0,b=parseFloat(ry??rx)||0;set('rx',a*Math.abs(sx));set('ry',b*Math.abs(sy));}return;}
+    case'image':box('x','y','width','height');return;
+    case'ellipse':set('cx',X(n('cx')));set('cy',Y(n('cy')));set('rx',n('rx')*Math.abs(sx));set('ry',n('ry')*Math.abs(sy));return;
+    case'circle':if(!near(Math.abs(sx),Math.abs(sy))&&el.parentNode!==content)return fallback();
+      set('cx',X(n('cx')));set('cy',Y(n('cy')));set('r',n('r')*(Math.abs(sx)+Math.abs(sy))/2);return;
+    case'line':set('x1',X(n('x1')));set('y1',Y(n('y1')));set('x2',X(n('x2')));set('y2',Y(n('y2')));return;
+    case'polygon':case'polyline':{const v=(el.getAttribute('points')||'').trim().split(/[\s,]+/).filter(Boolean).map(Number),o=[];
+      for(let i=0;i+1<v.length;i+=2)o.push(`${r2(X(v[i]))},${r2(Y(v[i+1]))}`);el.setAttribute('points',o.join(' '));return;}
+    case'path':if(bakePath(el,L))return;return fallback();
+    default:return fallback();}}
+/* Write each selected element's own scale transform into its geometry, so its strokes go back to their stroke-width value.
+   Size and position stay the same. Rotated/skewed transforms and shapes that can't be rewritten are left alone. */
+function resetStrokeScale(){let done=0,skipped=0;
+  for(const el of selection){if(!hasT(el))continue;const T=localM(el);
+    if(!isAxis(T)||refsUserSpace(el)){skipped++;continue;}
+    el.removeAttribute('transform');applyMatrix(el,T,false);
+    if(hasT(el)||[...el.querySelectorAll('*')].some(n=>{const m=localM(n);return hasT(n)&&!isAxis(m);}))skipped++;else done++;}
+  if(done)commit();
+  toast(done?`Reset ${done} shape${done>1?'s':''}${skipped?`, ${skipped} couldn’t be fully reset (rotated, clipped, text…)`:''}. Press Ctrl+Z to undo`
+    :skipped?'These shapes can’t be reset (rotated, clipped, text…)':'Nothing to reset');}
+function resizeEl(el,B,N){const sx=B.w?N.w/B.w:1,sy=B.h?N.h/B.h:1;applyMatrix(el,new DOMMatrix().translate(N.x,N.y).scale(sx,sy).translate(-B.x,-B.y));}
+/* Resizing may rewrite a group's children, so a drag snapshot covers the whole subtree. */
+const saveTree=el=>[el,...el.querySelectorAll('*')].map(n=>[n,saveAttrs(n)]);
+const restoreTree=saved=>saved.forEach(([n,a])=>restoreAttrs(n,a));
 function resizeAll(items,U,N){const sx=U.w?N.w/U.w:1,sy=U.h?N.h/U.h:1;
   for(const{el,B}of items){if(!B)continue;resizeEl(el,B,{x:N.x+(B.x-U.x)*sx,y:N.y+(B.y-U.y)*sy,w:B.w*sx,h:B.h*sy});}}
 function computeN(U,h,p,keep){let l=U.x,t=U.y,rr=U.x+U.w,b=U.y+U.h;
@@ -567,7 +625,7 @@ function renderPanel(){
     <label class="fld"><span>Size</span><input id="pFs" type="number" min="1" step="1" value="${esc(getP(one,'font-size')||'16')}"></label></section>`;
   h+=`<section class="sec"><h3>Arrange</h3><div class="btns">
     <button class="mini" id="aFront">Bring to front</button><button class="mini" id="aUp">Forward</button><button class="mini" id="aDown">Backward</button><button class="mini" id="aBack">Send to back</button></div>
-    <div class="btns">${one&&!nodeEdit&&(t==='path'||CONVERTIBLE.includes(t))?'<button class="mini" id="aNodes">Edit nodes</button>':''}${one&&CONVERTIBLE.includes(t)?'<button class="mini" id="aToPath">Convert to path</button>':''}<button class="mini" id="aDup">Duplicate</button>${selection.length>1?'<button class="mini" id="aGroup">Group</button>':''}
+    <div class="btns">${one&&!nodeEdit&&(t==='path'||CONVERTIBLE.includes(t))?'<button class="mini" id="aNodes">Edit nodes</button>':''}${one&&CONVERTIBLE.includes(t)?'<button class="mini" id="aToPath">Convert to path</button>':''}${selection.some(hasT)?'<button class="mini" id="aResetStroke" title="Remove the scale from these shapes so their strokes show at their stroke-width value. Size and position stay the same">Reset stroke scale</button>':''}<button class="mini" id="aDup">Duplicate</button>${selection.length>1?'<button class="mini" id="aGroup">Group</button>':''}
     ${selection.some(e=>tagOf(e)==='g')?'<button class="mini" id="aUngroup">Ungroup</button>':''}<button class="mini danger" id="aDel">Delete</button></div></section>`;
   if(one){h+=`<section class="sec"><h3>All attributes</h3><div class="attrs">${[...one.attributes].map(a=>`<div class="attr"><label for="attr-${esc(a.name)}" title="${esc(a.name)}">${esc(a.name)}</label>
       <input class="txt mono" id="attr-${esc(a.name)}" data-attr="${esc(a.name)}" value="${esc(a.value)}" spellcheck="false"><button class="x" data-del="${esc(a.name)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('')||'<span class="muted">No attributes</span>'}</div>
@@ -590,7 +648,7 @@ function renderPanel(){
   const on=(id,fn)=>{const b=$('#'+id);if(b)b.addEventListener('click',fn);};
   on('aFront',()=>arrange('front'));on('aUp',()=>arrange('up'));on('aDown',()=>arrange('down'));on('aBack',()=>arrange('back'));
   on('aNodes',()=>enterNode(one));on('aToPath',()=>{const p=toPath(one);setSel([p]);commit();renderPanel();toast('Converted to path');});
-  on('aDup',duplicate);on('aDel',del);on('aGroup',group);on('aUngroup',ungroup);
+  on('aDup',duplicate);on('aResetStroke',resetStrokeScale);on('aDel',del);on('aGroup',group);on('aUngroup',ungroup);
   if(one){panelBody.querySelectorAll('[data-attr]').forEach(inp=>{
       inp.addEventListener('input',()=>{try{one.setAttribute(inp.dataset.attr,inp.value);}catch(e){}drawOverlay();});inp.addEventListener('change',commit);});
     panelBody.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{one.removeAttribute(b.dataset.del);commit();renderPanel();}));
@@ -730,7 +788,7 @@ stage.addEventListener('pointerdown',e=>{if(drag)return;const p=toDoc(e);
   if(e.button!==0)return;stage.setPointerCapture(e.pointerId);hoverEl=null;
   if(tool==='select'){if(nodeEdit&&nodePointerDown(e,p))return;const h=e.target.getAttribute&&e.target.getAttribute('data-h');
     if(h==='p1'||h==='p2'){drag={type:'endpoint',h,el:selection[0],moved:false};return;}
-    if(h){drag={type:'resize',h,U:union(selection),items:selection.map(el=>({el,saved:saveAttrs(el),B:bbox(el)})),moved:false};return;}
+    if(h){drag={type:'resize',h,U:union(selection),items:selection.map(el=>({el,saved:saveTree(el),B:bbox(el)})),moved:false};return;}
     const el=topLevel(e.target);
     if(el){if(e.shiftKey){if(selection.includes(el)){setSel(selection.filter(x=>x!==el));return;}setSel([...selection,el]);}
       else if(!selection.includes(el))setSel([el]);
@@ -753,7 +811,7 @@ stage.addEventListener('pointermove',e=>{const p=toDoc(e);$('#coords').textConte
       if(opts.snap&&drag.U){if(dx)dx=snapV(drag.U.x+dx)-drag.U.x;if(dy)dy=snapV(drag.U.y+dy)-drag.U.y;}
       for(const it of drag.items){restoreAttrs(it.el,it.saved);moveEl(it.el,dx,dy);}drawOverlay();break;}
     case'resize':{if(!drag.U)return;drag.moved=true;const keep=e.shiftKey||(drag.items.length===1&&tagOf(drag.items[0].el)==='circle');
-      const N=computeN(drag.U,drag.h,snapP(p),keep);drag.items.forEach(it=>restoreAttrs(it.el,it.saved));resizeAll(drag.items,drag.U,N);drawOverlay();break;}
+      const N=computeN(drag.U,drag.h,snapP(p),keep);drag.items.forEach(it=>restoreTree(it.saved));resizeAll(drag.items,drag.U,N);drawOverlay();break;}
     case'endpoint':{drag.moved=true;const el=drag.el,[a,b,oa,ob]=drag.h==='p1'?['x1','y1','x2','y2']:['x2','y2','x1','y1'];let q=snapP(p);
       if(e.shiftKey){const ox=num(el,oa),oy=num(el,ob),an=Math.atan2(q.y-oy,q.x-ox),L=Math.hypot(q.x-ox,q.y-oy),s=Math.round(an/(Math.PI/4))*Math.PI/4;q={x:ox+L*Math.cos(s),y:oy+L*Math.sin(s)};}
       el.setAttribute(a,r2(q.x));el.setAttribute(b,r2(q.y));drawOverlay();break;}
