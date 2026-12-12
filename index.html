@@ -181,6 +181,8 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
       <button class="btn" id="newBtn" title="Clear the canvas (undoable)">New</button>
       <button class="btn" id="openBtn" title="Open an .svg file (or drag one onto the canvas)">Open</button>
       <input type="file" id="fileIn" accept=".svg,image/svg+xml" hidden>
+      <button class="btn" id="importBtn" title="Add one or more .svg or image files to the current drawing">Import</button>
+      <input type="file" id="importIn" accept=".svg,image/svg+xml,image/png,image/jpeg,image/gif,image/webp" multiple hidden>
       <button class="btn primary" id="saveBtn" title="Save the .svg file (Ctrl+S)">Save</button>
       <button class="btn" id="saveAsBtn" title="Save as a new file (Ctrl+Shift+S)">Save as</button>
       <button class="btn" id="copyBtn">Copy SVG</button>
@@ -218,7 +220,7 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
       <g id="overlay"></g>
     </svg>
     <div class="status"><span id="coords">x 0  y 0</span><span id="hint">Click a shape to edit it, drag on empty space to box-select</span></div>
-    <div class="drop" id="dropHint" hidden>Drop to open an SVG or insert an image</div>
+    <div class="drop" id="dropHint" hidden>Drop one SVG to open it. Drop several files, or hold Shift, to add them to this drawing</div>
   </main>
 
   <aside class="panel">
@@ -501,10 +503,10 @@ function renderPanel(){
       <label class="fld"><span>H</span><input id="docH" type="number" min="1" step="any" value="${doc.h}"></label></div>
       <label class="chk"><input id="optSnap" type="checkbox" ${opts.snap?'checked':''}> Snap to 10 px grid</label>
       <label class="chk"><input id="optGrid" type="checkbox" ${opts.grid?'checked':''}> Show grid</label>
-      <div class="btns"><button class="mini" id="selAll">Select all</button><button class="mini" id="loadSample">Load sample</button></div></section>
+      <div class="btns"><button class="mini" id="fitPage" title="Resize the page to the drawing and move the drawing to the top-left corner">Fit page to drawing</button><button class="mini" id="selAll">Select all</button><button class="mini" id="loadSample">Load sample</button></div></section>
       <section class="sec"><h3>How to use</h3><ul class="tips">
         <li>Pick a tool on the left and drag on the white page to draw.</li><li>Click a shape to drag it, pull the corner handles to resize, and change colors and numbers on the right.</li><li>Double-click a path or shape to edit its nodes and curves.</li>
-        <li>Edit the SVG source in the Code tab; the canvas updates as you type.</li><li>Drag an .svg file onto the canvas to open it, or paste SVG code with Ctrl+V.</li></ul></section>
+        <li>Edit the SVG source in the Code tab; the canvas updates as you type.</li><li>Drag an .svg file onto the canvas to open it, or paste SVG code with Ctrl+V.</li><li>Use Import, or drop several files at once, to add more SVGs to this drawing. Each one becomes its own group.</li></ul></section>
       <section class="sec"><h3>Shortcuts</h3><div class="keys">
         <kbd>V R E L P T</kbd><span>Select / Rectangle / Ellipse / Line / Pencil / Text</span><kbd>Space + drag</kbd><span>Pan</span>
         <kbd>Ctrl S</kbd><span>Save (Shift: Save as)</span><kbd>Ctrl + scroll</kbd><span>Zoom</span><kbd>Ctrl Z</kbd><span>Undo (Shift: Redo)</span><kbd>Ctrl D</kbd><span>Duplicate</span>
@@ -515,7 +517,7 @@ function renderPanel(){
     $('#optSnap').addEventListener('change',e=>{opts.snap=e.target.checked;});
     $('#optGrid').addEventListener('change',e=>{opts.grid=e.target.checked;applyView();});
     $('#loadSample').addEventListener('click',()=>{loadSample();setSel([]);commit();fit();toast('Sample loaded. Press Ctrl+Z to undo');});
-    $('#selAll').addEventListener('click',selectAll);
+    $('#selAll').addEventListener('click',selectAll);$('#fitPage').addEventListener('click',fitPageToDrawing);
     return;
   }
   const one=selection.length===1?selection[0]:null,el=selection[0],t=tagOf(el);
@@ -591,16 +593,21 @@ function serialize(els=[...content.children]){const inner=els.map(el=>'  '+el.ou
 function refreshCode(){if(document.activeElement===codeArea)return;codeArea.value=serialize();codeErr=false;codeStatus.className='';codeStatus.textContent='In sync with canvas';}
 function sanitize(root){root.querySelectorAll('script,foreignObject,iframe,object,embed').forEach(n=>n.remove());
   [root,...root.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||(/href$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))n.removeAttribute(a.name);}));}
-function parseSVG(str){const d=new DOMParser().parseFromString(str,'image/svg+xml');const err=d.querySelector('parsererror');
+const PX={'':1,px:1,pt:4/3,pc:16,mm:96/25.4,cm:96/2.54,in:96};
+function lenPx(v){const m=/^\s*\+?(\d*\.?\d+(?:e[-+]?\d+)?)\s*([a-z]*)\s*$/i.exec(v||'');const u=m&&PX[m[2].toLowerCase()];return u?+m[1]*u:NaN;}
+/* opt.dedupe: rename ids/classes that already exist in the drawing. opt.offset=false: leave viewBox offset to the caller. */
+function parseSVG(str,{dedupe=false,offset=true}={}){const d=new DOMParser().parseFromString(str,'image/svg+xml');const err=d.querySelector('parsererror');
   if(err)throw new Error('Syntax error: '+(err.textContent||'').split('\n').find(l=>l.trim())?.trim().slice(0,120));
-  const root=d.documentElement;if(!root||root.localName!=='svg')throw new Error('The outermost element must be <svg>');sanitize(root);
+  const root=d.documentElement;if(!root||root.localName!=='svg')throw new Error('The outermost element must be <svg>');sanitize(root);if(dedupe)dedupeRefs(root);
   let mx=0,my=0,w,h;const vb=(root.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
-  if(vb.length===4&&vb.every(n=>!isNaN(n))&&vb[2]>0&&vb[3]>0)[mx,my,w,h]=vb;else{w=parseFloat(root.getAttribute('width'))||800;h=parseFloat(root.getAttribute('height'))||600;}
+  let iw=lenPx(root.getAttribute('width')),ih=lenPx(root.getAttribute('height'));
+  if(vb.length===4&&vb.every(n=>!isNaN(n))&&vb[2]>0&&vb[3]>0)[mx,my,w,h]=vb;else{w=iw>0?iw:parseFloat(root.getAttribute('width'))||800;h=ih>0?ih:parseFloat(root.getAttribute('height'))||600;}
+  if(!(iw>0)&&!(ih>0)){iw=w;ih=h;}else if(!(iw>0))iw=ih*w/h;else if(!(ih>0))ih=iw*h/w;
   let nodes=[...root.children].map(n=>document.importNode(n,true));
-  if(mx||my){const g=mk('g',{transform:`translate(${-mx} ${-my})`});g.append(...nodes);nodes=[g];}
-  return{w,h,nodes};}
+  if(offset&&(mx||my)){const g=mk('g',{transform:`translate(${-mx} ${-my})`});g.append(...nodes);nodes=[g];}
+  return{w,h,mx,my,iw,ih,root,nodes};}
 function importReplace(str){const r=parseSVG(str);doc.w=r2(r.w);doc.h=r2(r.h);content.replaceChildren(...r.nodes);selection=[];setPaper();}
-function importAdd(str){const r=parseSVG(str);if(!r.nodes.length)return false;content.append(...r.nodes);
+function importAdd(str){const r=parseSVG(str,{dedupe:true});if(!r.nodes.length)return false;content.append(...r.nodes);
   const vis=r.nodes.filter(n=>!NONVISUAL.includes(tagOf(n)));
   if(str===lastCopied){pasteN++;vis.forEach(n=>moveEl(n,10*pasteN,10*pasteN));}
   setSel(vis);commit();return true;}
@@ -627,6 +634,34 @@ function ungroup(){const out=[];for(const el of selection){if(tagOf(el)!=='g'){o
     for(const k of kids){if(gt)setM(k,gm.multiply(localM(k)));for(const a of inh)if(!k.hasAttribute(a.name))k.setAttribute(a.name,a.value);}
     el.replaceWith(...kids);out.push(...kids.filter(k=>!NONVISUAL.includes(tagOf(k))));}
   setSel(out);commit();}
+/* Visible bounds of `el` in page coordinates: each shape's own stroke is included, and clip-path clipping is applied. */
+const CONTAINERS=['g','a','switch'];
+function boxOf(b,M){const p=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>M.transformPoint(new DOMPoint(x,y)));
+  const xs=p.map(q=>q.x),ys=p.map(q=>q.y),x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};}
+function joinBox(a,b){if(!a)return b;if(!b)return a;const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);return{x,y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y};}
+function clipBox(el,M){const m=/url\(\s*['"]?#([^'")\s]+)/.exec(el.getAttribute('clip-path')||getComputedStyle(el).clipPath||'');
+  const cp=m&&document.getElementById(m[1]);if(!cp||tagOf(cp)!=='clippath'||cp.getAttribute('clipPathUnits')==='objectBoundingBox')return null;
+  let u=null;for(const k of cp.children){let b;try{b=k.getBBox();}catch(_){continue;}u=joinBox(u,boxOf(b,M.multiply(localM(k))));}return u;}
+function visualBox(el,P=new DOMMatrix()){const t=tagOf(el);if(NONVISUAL.includes(t))return null;
+  const cs=getComputedStyle(el);if(cs.display==='none')return null;const M=P.multiply(localM(el));let r=null;
+  if(CONTAINERS.includes(t)){for(const k of el.children)r=joinBox(r,visualBox(k,M));}
+  else{let b;try{b=el.getBBox();}catch(_){return null;}if(!b||(!b.width&&!b.height&&t!=='line'))return null;
+    const s=cs.stroke&&cs.stroke!=='none'?(parseFloat(cs.strokeWidth)||0)/2:0;
+    r=boxOf({x:b.x-s,y:b.y-s,width:b.width+2*s,height:b.height+2*s},M);}
+  const c=r&&clipBox(el,M);if(c){const x=Math.max(r.x,c.x),y=Math.max(r.y,c.y),x2=Math.min(r.x+r.w,c.x+c.w),y2=Math.min(r.y+r.h,c.y+c.h);
+    r=x2>x&&y2>y?{x,y,w:x2-x,h:y2-y}:null;}
+  return r;}
+/* Resize the page to the visible bounds of the drawing and shift the drawing so those bounds start at 0,0. */
+function fitPageToDrawing(){const els=[...content.children].filter(el=>!NONVISUAL.includes(tagOf(el)));
+  let U=null;for(const el of els)U=joinBox(U,visualBox(el));
+  if(!U||!(U.w>0&&U.h>0)){toast('There is nothing on the page to fit');return;}
+  const dx=r2(-U.x),dy=r2(-U.y);
+  /* Elements that use gradients, clip paths, etc. move by transform so userSpaceOnUse paint moves with them. */
+  const usesRef=el=>[el,...el.querySelectorAll('*')].some(n=>[...n.attributes].some(a=>a.value.includes('url(')));
+  if(dx||dy)for(const el of els){if(usesRef(el))setM(el,new DOMMatrix().translate(dx,dy).multiply(localM(el)));else moveEl(el,dx,dy);}
+  const w=Math.max(1,r2(U.w)),h=Math.max(1,r2(U.h));
+  if(!dx&&!dy&&w===doc.w&&h===doc.h){toast('The page already fits the drawing');return;}
+  doc.w=w;doc.h=h;setPaper();commit();fit();toast(`Page is now ${w} × ${h}. Press Ctrl+Z to undo`);}
 function selectAll(){setSel([...content.children].filter(el=>!NONVISUAL.includes(tagOf(el))));}
 function copyText(text,okMsg){const fail=()=>{showTab('code');codeArea.focus();codeArea.select();toast('The browser blocked clipboard access. The code is selected, so press Ctrl+C to copy it');};
   try{navigator.clipboard.writeText(text).then(()=>toast(okMsg),fail);}catch(e){fail();}}
@@ -753,6 +788,69 @@ function openFile(file,handle=null){if(!file)return;const rd=new FileReader();
   else if(/^image\//.test(file.type)){rd.onload=()=>{const img=new Image();img.onload=()=>{const s=Math.min(1,doc.w*.6/img.width,doc.h*.6/img.height),w=r2(img.width*s),h=r2(img.height*s);
       const el=mk('image',{href:rd.result,x:r2((doc.w-w)/2),y:r2((doc.h-h)/2),width:w,height:h});content.append(el);setSel([el]);commit();toast('Image inserted');};img.src=rd.result;};rd.readAsDataURL(file);}
   else toast('Only .svg and image files are supported');}
+/* ---------- import: add several files to the drawing ---------- */
+const ID_CH='[_a-zA-Z\\u00a0-\\uffff][\\w\\u00a0-\\uffff-]*';
+const CLS_RE=new RegExp(`\\.(-?${ID_CH})`,'g'),SEL_RE=new RegExp(`([#.])(-?${ID_CH})`,'g'),URL_RE=/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g;
+function freeId(base,taken){let id=base,n=2;while(taken(id))id=`${base}-${n++}`;return id;}
+const fixUrls=(v,ids)=>v.replace(URL_RE,(m,q,id)=>ids.has(id)?`url(${q}#${ids.get(id)}${q})`:m);
+/* Rewrite selectors only (not declarations), so a color like #abc is never mistaken for an id. */
+function rewriteCSS(text,ids,cls){let sheet;try{sheet=new CSSStyleSheet();sheet.replaceSync(text);}catch(_){return text;}
+  const sel=s=>s.replace(SEL_RE,(m,k,n)=>{const map=k==='#'?ids:cls;return map.has(n)?k+map.get(n):m;});
+  const walk=rules=>{for(const r of rules){if(typeof r.selectorText==='string'&&r.style)r.selectorText=sel(r.selectorText);if(r.cssRules)walk(r.cssRules);}};
+  walk(sheet.cssRules);return fixUrls([...sheet.cssRules].map(r=>r.cssText).join('\n'),ids);}
+/* Rename ids defined in `root`, and classes defined in its <style>, that are already used in the drawing; update every reference. */
+function dedupeRefs(root){const all=[root,...root.querySelectorAll('*')],own=new Set(all.filter(e=>e.id).map(e=>e.id));
+  const ids=new Map(),used=new Set();
+  for(const id of own){if(!document.getElementById(id))continue;const n=freeId(id,x=>own.has(x)||used.has(x)||!!document.getElementById(x));ids.set(id,n);used.add(n);}
+  const styles=[...root.querySelectorAll('style')],defined=new Set(),have=new Set(),cls=new Map();
+  styles.forEach(s=>{for(const m of s.textContent.matchAll(CLS_RE))defined.add(m[1]);});
+  if(defined.size){content.querySelectorAll('[class]').forEach(e=>e.classList.forEach(c=>have.add(c)));
+    content.querySelectorAll('style').forEach(s=>{for(const m of s.textContent.matchAll(CLS_RE))have.add(m[1]);});
+    for(const c of defined){if(!have.has(c))continue;const n=freeId(c,x=>have.has(x)||defined.has(x)||used.has(x));cls.set(c,n);used.add(n);}}
+  if(!ids.size&&!cls.size)return;
+  for(const el of all)for(const a of[...el.attributes]){let v=a.value,nv=v;
+    if(a.name==='id')nv=ids.get(v)||v;
+    else if(a.name==='class')nv=v.split(/\s+/).map(c=>cls.get(c)||c).join(' ');
+    else if(/(^|:)href$/.test(a.name)&&v[0]==='#')nv=ids.has(v.slice(1))?'#'+ids.get(v.slice(1)):v;
+    else if(v.includes('url('))nv=fixUrls(v,ids);
+    if(nv!==v)a.value=nv;}
+  styles.forEach(s=>{s.textContent=rewriteCSS(s.textContent,ids,cls);});}
+const ROOT_SKIP=/^(xmlns|version|baseprofile|x|y|width|height|viewbox|preserveaspectratio|id|enable-background)$|:/i;
+/* One SVG file -> one <g> in the drawing, named after the file. Root presentation attributes (e.g. fill="none") move to the group. */
+function svgItem(str,name){const r=parseSVG(str,{dedupe:true,offset:false});
+  if(!r.nodes.some(n=>!NONVISUAL.includes(tagOf(n))))throw new Error('nothing to draw');
+  const g=mk('g');for(const a of r.root.attributes)if(!ROOT_SKIP.test(a.name))g.setAttribute(a.name,a.value);
+  let base=name.replace(/\.svg$/i,'').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'import';if(!/^[a-z_]/i.test(base))base='svg-'+base;
+  g.id=freeId(base,x=>!!document.getElementById(x));g.append(...r.nodes);content.append(g);
+  const k=Math.min(r.iw/r.w,r.ih/r.h);return{el:g,w:r.w*k,h:r.h*k,k,mx:r.mx,my:r.my};}
+/* Lay items out at their real size in a grid to the right of what is already drawn, then grow the page to fit. Returns true if it grew. */
+function placeItems(items,before){const n=items.length,cols=Math.ceil(Math.sqrt(n)),gap=20,U=union(before);
+  const x0=U?U.x+U.w+gap:gap,y0=U?Math.max(0,U.y):gap;let y=y0,right=0,bottom=0;
+  for(let r=0;r*cols<n;r++){const row=items.slice(r*cols,r*cols+cols);let x=x0;
+    for(const it of row){
+      if(tagOf(it.el)==='image')[['x',x],['y',y],['width',it.w],['height',it.h]].forEach(([a,v])=>it.el.setAttribute(a,r2(v)));
+      else setM(it.el,new DOMMatrix().translate(x,y).scale(it.k).translate(-it.mx,-it.my));
+      right=Math.max(right,x+it.w);bottom=Math.max(bottom,y+it.h);x+=it.w+gap;}
+    y+=Math.max(...row.map(it=>it.h))+gap;}
+  const w=Math.max(doc.w,Math.ceil(right+gap)),h=Math.max(doc.h,Math.ceil(bottom+gap));
+  if(w===doc.w&&h===doc.h)return false;doc.w=w;doc.h=h;setPaper();return true;}
+const readAs=(file,how)=>new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.onerror=()=>rej(rd.error);rd[how](file);});
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('unreadable image'));i.src=src;});
+const isSvgFile=f=>/svg/.test(f.type)||/\.svg$/i.test(f.name);
+async function importFiles(files){files=[...files];if(!files.length)return;if(nodeEdit)exitNode();
+  const items=[],failed=[],before=[...content.children].filter(el=>!NONVISUAL.includes(tagOf(el)));
+  for(const f of files){try{
+      if(isSvgFile(f))items.push(svgItem(await readAs(f,'readAsText'),f.name));
+      else if(/^image\//.test(f.type)){const src=await readAs(f,'readAsDataURL'),img=await loadImg(src),el=mk('image',{href:src});content.append(el);
+        items.push({el,w:img.naturalWidth||img.width||100,h:img.naturalHeight||img.height||100});}
+      else failed.push(f.name);
+    }catch(err){failed.push(f.name);console.warn('import',f.name,err);}}
+  const skip=failed.length?` Skipped: ${failed.join(', ')}`:'';
+  if(!items.length){toast('Nothing imported.'+skip);return;}
+  const grew=placeItems(items,before);setSel(items.map(i=>i.el));commit();fit();
+  toast(`Imported ${items.length} file${items.length>1?'s':''}${grew?`, page is now ${doc.w} × ${doc.h}`:''}. Press Ctrl+Z to undo.${skip}`);}
+$('#importBtn').addEventListener('click',()=>$('#importIn').click());
+$('#importIn').addEventListener('change',e=>{importFiles(e.target.files);e.target.value='';});
 /* ---------- save ---------- */
 let fileHandle=null,fileName='drawing.svg',savedSnap=null,dlCap=null;
 const inFrame=(()=>{try{return window.self!==window.top;}catch(_){return true;}})();
@@ -787,7 +885,8 @@ let dragDepth=0;
 wrap.addEventListener('dragenter',e=>{e.preventDefault();dragDepth++;$('#dropHint').hidden=false;});
 wrap.addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;$('#dropHint').hidden=true;}});
 wrap.addEventListener('dragover',e=>e.preventDefault());
-wrap.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('#dropHint').hidden=true;const file=e.dataTransfer.files[0];
+wrap.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('#dropHint').hidden=true;const files=[...e.dataTransfer.files],file=files[0];
+  if(files.length>1||(e.shiftKey&&file)){importFiles(files);return;}
   const it=e.dataTransfer.items&&e.dataTransfer.items[0];let hp=null;try{if(it&&it.getAsFileSystemHandle&&!inFrame)hp=it.getAsFileSystemHandle();}catch(_){}
   Promise.resolve(hp).then(h=>openFile(file,h&&h.kind==='file'?h:null),()=>openFile(file));});
 
