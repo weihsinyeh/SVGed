@@ -74,6 +74,7 @@ button,input,textarea{font:inherit;color:inherit}
 .wrap[data-tool="select"] #content>*{cursor:move}
 .wrap[data-tool="rect"] #stage,.wrap[data-tool="ellipse"] #stage,.wrap[data-tool="line"] #stage,.wrap[data-tool="pencil"] #stage{cursor:crosshair}
 .wrap[data-tool="text"] #stage{cursor:text}
+.wrap[data-tool="paint"] #stage{cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'><path d='M5 11 11.5 4.5 19 12l-6.5 6.5a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8zM20 15s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z' stroke='white' stroke-width='4'/><path d='M5 11 11.5 4.5 19 12l-6.5 6.5a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8zM20 15s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z' stroke='black' stroke-width='1.6'/></svg>") 20 20,crosshair}
 .wrap[data-tool="hand"] #stage,.wrap.space #stage{cursor:grab}
 .wrap.panning #stage,.wrap.panning #content>*{cursor:grabbing}
 #overlay .ov-box{fill:none;stroke:var(--sel);pointer-events:none}
@@ -206,6 +207,7 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
     <button class="tool" data-tool="line" title="Line (L)" aria-label="Line"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg><kbd>L</kbd></button>
     <button class="tool" data-tool="pencil" title="Pencil (P)" aria-label="Pencil"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M14 7l3.5 3.5"/></svg><kbd>P</kbd></button>
     <button class="tool" data-tool="text" title="Text (T)" aria-label="Text"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><kbd>T</kbd></button>
+    <button class="tool" data-tool="paint" title="Paint bucket (B): click a shape to recolor it" aria-label="Paint bucket"><svg viewBox="0 0 24 24"><path d="M5 11 11.5 4.5 19 12l-6.5 6.5a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z"/><path d="M5 12h14"/><path d="M20 15s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/></svg><kbd>B</kbd></button>
     <button class="tool" data-tool="hand" title="Pan (H, or hold Space)" aria-label="Pan"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 10.5V5.5a1.5 1.5 0 0 1 3 0V14a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.9-2.6L3.6 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><kbd>H</kbd></button>
   </nav>
 
@@ -442,7 +444,7 @@ const HANDLES=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1]
 const CURS={nw:'nwse-resize',se:'nwse-resize',ne:'nesw-resize',sw:'nesw-resize',n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize'};
 function drawOverlay(){overlay.replaceChildren();const sw=1/view.z,hs=8/view.z;if(nodeEdit){drawNodes(sw,hs);return;}
   const box=(b,cls)=>overlay.append(mk('rect',{x:b.x,y:b.y,width:b.w,height:b.h,class:cls,'stroke-width':sw}));
-  if(hoverEl&&!selection.includes(hoverEl)&&!drag){const b=bbox(hoverEl);if(b)box(b,'ov-hover');}
+  if(hoverEl&&!selection.includes(hoverEl)&&!drag){const b=tool==='paint'?docBox(hoverEl):bbox(hoverEl);if(b)box(b,'ov-hover');}
   if(selection.length>1)selection.forEach(el=>{const b=bbox(el);if(b)box(b,'ov-item');});
   const one=selection.length===1?selection[0]:null;
   if(one&&tagOf(one)==='line'&&!hasT(one)){
@@ -474,10 +476,11 @@ function setSel(arr){selection=[...new Set(arr)].filter(el=>el&&el.parentNode===
   if(nodeEdit&&!(selection.length===1&&selection[0]===nodeEdit.el)){nodeEdit=null;$('#hint').textContent=HINTS[tool];}renderPanel();renderLayers();drawOverlay();}
 function topLevel(t){while(t&&t.parentNode!==content){if(t===stage||t===document)return null;t=t.parentNode;}
   return t&&!NONVISUAL.includes(tagOf(t))?t:null;}
-function setTool(t){tool=t;if(t!=='select')nodeEdit=null;wrap.dataset.tool=t;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));
-  hoverEl=null;$('#hint').textContent=HINTS[t];drawOverlay();}
+function setTool(t){const was=tool;tool=t;if(t!=='select')nodeEdit=null;if(t==='paint'&&selection.length)setSel([]);wrap.dataset.tool=t;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));
+  hoverEl=null;$('#hint').textContent=HINTS[t];if(was==='paint'||t==='paint')renderPanel();drawOverlay();}
 const HINTS={select:'Click a shape to edit it, drag on empty space to box-select, Shift-click to add',rect:'Drag to draw a rectangle, hold Shift for a square',ellipse:'Drag to draw an ellipse, hold Shift for a circle',
-  node:'Editing nodes: drag squares or round handles, double-click the outline to add a node, Esc when done',line:'Drag to draw a line, hold Shift to snap to 45°',pencil:'Press and drag to draw freehand',text:'Click to place text, then edit it in the panel on the right',hand:'Drag to pan, Ctrl + scroll to zoom'};
+  node:'Editing nodes: drag squares or round handles, double-click the outline to add a node, Esc when done',line:'Drag to draw a line, hold Shift to snap to 45°',pencil:'Press and drag to draw freehand',text:'Click to place text, then edit it in the panel on the right',hand:'Drag to pan, Ctrl + scroll to zoom',
+  paint:'Click a shape to fill it with the current color. Shift-click: stroke. Alt-click: pick up its colors'};
 
 /* ---------- paint helpers ---------- */
 const PALETTE=['#000000','#ffffff','#293241','#3d5a80','#98c1d9','#2f5bea','#2a9d8f','#57cc99','#f2c14e','#f2a541','#e07a5f','#d62828','#c86bfa','#9e9e9e'];
@@ -496,7 +499,34 @@ function applyPaint(p,v){for(const el of selection){const tg=tagOf(el)==='g'?[el
 const NAMES={rect:'Rectangle',ellipse:'Ellipse',circle:'Circle',line:'Line',path:'Path',polygon:'Polygon',polyline:'Polyline',g:'Group',text:'Text',image:'Image',use:'Use',defs:'Definitions',style:'Stylesheet'};
 function label(el){const t=tagOf(el);if(el.id)return el.id;if(t==='text'){const s=el.textContent.trim();if(s)return s.slice(0,28);}
   if(t==='g')return`Group (${el.children.length})`;return NAMES[t]||t;}
+function docPalette(){const docCols=[...content.querySelectorAll('*')].flatMap(e=>[toHex(getP(e,'fill')),toHex(getP(e,'stroke'))]).filter(Boolean);
+  return[...new Set([...docCols,...PALETTE].map(c=>c.toLowerCase()))].slice(0,18);}
+/* ---------- paint bucket ---------- */
+/* The deepest drawn element under the pointer, so parts of a group (e.g. an imported SVG) can be recolored one by one. */
+function paintTarget(t){if(!t||!t.closest||t===content||!content.contains(t))return null;return t.closest('defs,clipPath,mask,pattern,symbol,marker')?null:t;}
+function docBox(el){try{const D=m=>DOMMatrix.fromMatrix(m);return boxOf(el.getBBox(),D(content.getCTM()).inverse().multiply(D(el.getCTM())));}catch(_){return null;}}
+function paintClick(e){const el=paintTarget(e.target);if(!el)return;const cs=getComputedStyle(el);
+  if(e.altKey){const pick=v=>v==='none'?'none':toHex(v);const f=pick(cs.fill),s=pick(cs.stroke);
+    if(f)style.fill=f;if(s)style.stroke=s;renderPanel();toast(`Picked fill ${f||'(gradient, kept current)'} and stroke ${s||'(gradient, kept current)'}`);return;}
+  if(tagOf(el)==='image'){toast('Images can’t be recolored');return;}
+  const p=e.shiftKey?'stroke':'fill',v=style[p];
+  setP(el,p,v);if(p==='stroke'&&v!=='none'&&!getP(el,'stroke-width')&&(parseFloat(cs.strokeWidth)||0)<=1)setP(el,'stroke-width',String(style.sw||2));
+  commit();drawOverlay();}
+function renderPaintPanel(){const palette=docPalette();
+  const row=(key,lab,p)=>`<div class="paint"><span class="pl">${lab}</span><input type="color" id="b${key}C" value="${toHex(style[p])||'#000000'}" aria-label="${lab} color">
+    <input class="txt mono" id="b${key}T" value="${esc(style[p])}" spellcheck="false" aria-label="${lab} value"><button class="mini" id="b${key}N" title="Set to none">None</button></div>
+    <div class="swatches" data-key="b${key}">${palette.map(c=>`<button data-c="${c}" style="background:${c}" class="${(toHex(style[p])||'')===c?'cur':''}" title="${c}" aria-label="${lab} ${c}"></button>`).join('')}</div>`;
+  panelBody.innerHTML=`<section class="sec"><h3>Paint bucket</h3>${row('F','Fill','fill')}${row('S','Stroke','stroke')}</section>
+    <section class="sec"><h3>How to use</h3><ul class="tips"><li>Click a shape to fill it with the fill color.</li><li>Shift-click to set its stroke color instead.</li>
+    <li>Alt-click a shape to pick up its colors.</li><li>Inside a group, only the part you click changes.</li><li>Press V or Esc to go back to Select.</li></ul></section>`;
+  for(const[key,p]of[['F','fill'],['S','stroke']]){const c=$('#b'+key+'C'),tx=$('#b'+key+'T'),sw=panelBody.querySelector(`.swatches[data-key="b${key}"]`);
+    const setv=v=>{style[p]=v;tx.value=v;const x=toHex(v);if(x)c.value=x;sw.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('cur',b.dataset.c===(x||'')));};
+    c.addEventListener('input',()=>setv(c.value));
+    tx.addEventListener('change',()=>{const v=tx.value.trim();if(v==='none'||toHex(v))setv(v==='none'?v:toHex(v));else{tx.value=style[p];toast('Not a color: '+v);}});
+    $('#b'+key+'N').addEventListener('click',()=>setv('none'));
+    sw.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setv(b.dataset.c);});}}
 function renderPanel(){
+  if(tool==='paint'){renderPaintPanel();return;}
   if(!selection.length){
     panelBody.innerHTML=`<section class="sec"><h3>Document</h3>
       <div class="grid2"><label class="fld"><span>W</span><input id="docW" type="number" min="1" step="any" value="${doc.w}"></label>
@@ -508,7 +538,7 @@ function renderPanel(){
         <li>Pick a tool on the left and drag on the white page to draw.</li><li>Click a shape to drag it, pull the corner handles to resize, and change colors and numbers on the right.</li><li>Double-click a path or shape to edit its nodes and curves.</li>
         <li>Edit the SVG source in the Code tab; the canvas updates as you type.</li><li>Drag an .svg file onto the canvas to open it, or paste SVG code with Ctrl+V.</li><li>Use Import, or drop several files at once, to add more SVGs to this drawing. Each one becomes its own group.</li></ul></section>
       <section class="sec"><h3>Shortcuts</h3><div class="keys">
-        <kbd>V R E L P T</kbd><span>Select / Rectangle / Ellipse / Line / Pencil / Text</span><kbd>Space + drag</kbd><span>Pan</span>
+        <kbd>V R E L P T B</kbd><span>Select / Rectangle / Ellipse / Line / Pencil / Text / Paint bucket</span><kbd>Space + drag</kbd><span>Pan</span>
         <kbd>Ctrl S</kbd><span>Save (Shift: Save as)</span><kbd>Ctrl + scroll</kbd><span>Zoom</span><kbd>Ctrl Z</kbd><span>Undo (Shift: Redo)</span><kbd>Ctrl D</kbd><span>Duplicate</span>
         <kbd>Ctrl G</kbd><span>Group (Shift: Ungroup)</span><kbd>Arrow keys</kbd><span>Nudge 1 px (Shift: 10 px)</span><kbd>Delete</kbd><span>Delete</span></div></section>`;
     const dw=$('#docW'),dh=$('#docH');
@@ -521,8 +551,7 @@ function renderPanel(){
     return;
   }
   const one=selection.length===1?selection[0]:null,el=selection[0],t=tagOf(el);
-  const docCols=[...content.querySelectorAll('*')].flatMap(e=>[toHex(getP(e,'fill')),toHex(getP(e,'stroke'))]).filter(Boolean);
-  const palette=[...new Set([...docCols,...PALETTE].map(c=>c.toLowerCase()))].slice(0,18);
+  const palette=docPalette();
   const paintRow=(key,lab,val,ph,prop)=>`<div class="paint"><span class="pl">${lab}</span><input type="color" id="p${key}C" value="${toHex(val)||'#000000'}" aria-label="${lab} color">
     <input class="txt mono" id="p${key}T" value="${esc(val||'')}" placeholder="${ph}" spellcheck="false" aria-label="${lab} value"><button class="mini" id="p${key}N" title="Set to none">None</button></div>
     <div class="swatches" data-key="${key}" data-prop="${prop}">${palette.map(c=>`<button data-c="${c}" style="background:${c}" class="${(toHex(val)||'')===c?'cur':''}" title="${c}" aria-label="${lab} ${c}"></button>`).join('')}</div>`;
@@ -707,6 +736,7 @@ stage.addEventListener('pointerdown',e=>{if(drag)return;const p=toDoc(e);
       else if(!selection.includes(el))setSel([el]);
       drag={type:'move',p0:p,U:union(selection),items:selection.map(el=>({el,saved:saveAttrs(el)})),moved:false};return;}
     drag={type:'marquee',p0:p,base:e.shiftKey?selection.slice():[]};if(!e.shiftKey)setSel([]);return;}
+  if(tool==='paint'){paintClick(e);return;}
   if(tool==='text'){const q=snapP(p),el=mk('text',{x:r2(q.x),y:r2(q.y),'font-size':32,'font-family':FONT,fill:style.stroke});
     el.textContent='Your text';content.append(el);setTool('select');setSel([el]);commit();
     setTimeout(()=>{showTab('props');const t=$('#pText');if(t){t.focus();t.select();}},0);return;}
@@ -714,7 +744,8 @@ stage.addEventListener('pointerdown',e=>{if(drag)return;const p=toDoc(e);
     content.append(el);drag={type:'pencil',el,pts:[p]};return;}
   const sp=snapP(p),el=createShape(tool,sp);content.append(el);drag={type:'draw',el,p0:sp,tool};});
 stage.addEventListener('pointermove',e=>{const p=toDoc(e);$('#coords').textContent=`x ${Math.round(p.x)}  y ${Math.round(p.y)}`;
-  if(!drag){if(tool==='select'&&!spaceDown&&!nodeEdit){const el=topLevel(e.target);if(el!==hoverEl){hoverEl=el;drawOverlay();}}return;}
+  if(!drag){if(tool==='select'&&!spaceDown&&!nodeEdit){const el=topLevel(e.target);if(el!==hoverEl){hoverEl=el;drawOverlay();}}
+    else if(tool==='paint'&&!spaceDown){const el=paintTarget(e.target);if(el!==hoverEl){hoverEl=el;drawOverlay();}}return;}
   switch(drag.type){
     case'pan':view.x=drag.vx-(e.clientX-drag.cx)/view.z;view.y=drag.vy-(e.clientY-drag.cy)/view.z;applyView();break;
     case'move':{if(!drag.moved&&Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)*view.z<3)return;drag.moved=true;
@@ -775,7 +806,7 @@ document.addEventListener('keydown',e=>{if(isTyping(e.target))return;const mod=e
     selection.forEach(el=>moveEl(el,dx,dy));commit();return;}
   if(k==='escape'){setSel([]);if(tool!=='select')setTool('select');return;}
   if(k===' '){e.preventDefault();if(!spaceDown){spaceDown=true;wrap.classList.add('space');}return;}
-  const map={v:'select',r:'rect',e:'ellipse',l:'line',p:'pencil',t:'text',h:'hand'};if(map[k]){setTool(map[k]);return;}
+  const map={v:'select',r:'rect',e:'ellipse',l:'line',p:'pencil',t:'text',h:'hand',b:'paint'};if(map[k]){setTool(map[k]);return;}
   if(k==='f'){fit();return;}if(k==='='||k==='+')zoomAt(1.25,wrap.clientWidth/2,wrap.clientHeight/2);if(k==='-')zoomAt(.8,wrap.clientWidth/2,wrap.clientHeight/2);});
 document.addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;wrap.classList.remove('space');}});
 document.addEventListener('paste',e=>{if(isTyping(e.target))return;let txt=(e.clipboardData&&e.clipboardData.getData('text'))||'';
