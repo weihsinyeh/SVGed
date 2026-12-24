@@ -23,10 +23,18 @@ Fonts load from Google Fonts. Offline, the editor still works and uses system fo
 - Hold Shift for squares, circles, and lines locked to 45°
 - Optional 10 px grid snapping
 
+**Paint bucket**
+- Press B (or the bucket in the toolbar), choose a fill and stroke color in the right panel, then click shapes to recolor them
+- Click sets the fill, Shift-click sets the stroke, Alt-click picks up a shape's colors
+- Inside a group, such as an imported SVG, only the part you click changes. The part is outlined before you click
+
 **Editing**
 - Select, move, and resize. Shift-click adds to the selection, and dragging on empty space selects everything inside the box
 - Group and ungroup, duplicate, delete, and change stacking order
+- Resizing keeps stroke widths. The new size is written into the shape's own coordinates (including path data and every shape inside a group) instead of a scale transform
+- **Reset stroke scale** removes the scale transform from the selected shapes (for example, ones resized by an older version) without changing their size or position, so their strokes show at their `stroke-width` value again
 - Set fill, stroke, stroke width, and opacity with a color picker, preset swatches, or any CSS color value
+- Select several shapes and drag the opacity slider, or type a percentage (0–100) next to it, to give them all the same opacity. The box shows **Mixed** when they differ. **Make opacity uniform** also removes the `opacity`, `fill-opacity`, and `stroke-opacity` inside them (for example, inside an imported SVG), so every part looks equally see-through
 - Type exact X / Y / W / H values
 - Edit, add, or remove any attribute on the selected element
 
@@ -40,6 +48,16 @@ Fonts load from Google Fonts. Offline, the editor still works and uses system fo
 - The **Code** tab shows the full SVG. Edits apply to the canvas as you type, and syntax errors are reported
 - Paste SVG code anywhere with Ctrl+V to add it to the drawing
 - Drag an `.svg` file onto the canvas to open it, or drop a PNG or JPG to insert it as an image
+
+**Combining several SVGs**
+- **Import** adds one or more `.svg` or image files to the current drawing without replacing it. You can also drop several files on the canvas at once, or hold Shift while dropping a single file
+- Each SVG becomes its own group named after the file, so you can move, resize, or ungroup it, and it shows by name in the Layers tab
+- Files keep their real size (`mm`, `pt`, `in` and other units are converted) and are laid out in a grid to the right of what is already on the page. The page grows to fit them, and Ctrl+Z undoes the import and the size change together
+- If an imported file uses an `id` or a `<style>` class name that the drawing already uses, it is renamed (for example `grad1` to `grad1-2`) and every `url(#…)`, `href`, and CSS selector that points to it is updated, so gradients, clip paths, and styles don't affect the wrong file. Pasting SVG code gets the same fix
+
+**Page size**
+- Set the page width and height in the right panel when nothing is selected
+- **Fit page to drawing** shrinks or grows the page to the edges of everything drawn, including strokes, and moves the drawing to the top-left corner. Ctrl+Z undoes it
 
 **Safety net**
 - Undo and redo (up to 200 steps)
@@ -62,7 +80,7 @@ VS Code's built-in preview (Simple Browser / Live Preview) usually blocks both t
 
 | Key | Action |
 |---|---|
-| V R E L P T H | Select, Rectangle, Ellipse, Line, Pencil, Text, Pan |
+| V R E L P T B H | Select, Rectangle, Ellipse, Line, Pencil, Text, Paint bucket, Pan |
 | Space + drag | Pan |
 | Scroll / Ctrl + scroll | Pan / Zoom |
 | F | Fit the page in view |
@@ -82,6 +100,9 @@ VS Code's built-in preview (Simple Browser / Live Preview) usually blocks both t
 - **Path data is rewritten after a node edit.** Once you change a path's nodes, its `d` attribute is saved with absolute coordinates, and `S`/`T` commands are expanded to `C`/`Q`. The shape stays the same.
 - **Arcs (`A` commands) have no handles.** You can move their end points, or use **Make curve** to turn the arc into a Bézier curve you can bend.
 - **CSS-styled files.** Files exported from Illustrator, Inkscape, or Figma often set colors with `<style>` classes. When a class would override a color you pick, the editor writes it as an inline `style="fill:…"` so the change shows up.
+- **Styles in imported files are not scoped.** Class names are renamed when they clash, but a rule such as `rect { fill: red }` or `* { … }` in one imported file still applies to the whole drawing.
+- **Some resizes still use a transform.** Text, `<use>`, shapes with a rotated or skewed transform, and anything that uses a clip path, mask, filter, pattern, or `userSpaceOnUse` gradient are scaled with a transform, and their stroke widths are divided by the scale to compensate. Stretching one of these in only one direction still makes its horizontal and vertical strokes differ in thickness.
+- **Arcs become curves when stretched.** Stretching a path in only one direction turns rotated arcs (`A` commands) into Bézier curves of the same shape.
 - **Imported files are cleaned.** `<script>`, `<foreignObject>`, and `on…` event attributes are removed when you open or paste an SVG.
 - **Exported files** use `width`, `height`, and `viewBox="0 0 W H"` from the document size, which you can set in the right panel when nothing is selected.
 

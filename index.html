@@ -125,6 +125,11 @@ input[type="color"]{width:32px;height:32px;padding:2px;border:1px solid var(--li
 .row{display:flex;align-items:center;gap:8px}
 .row input[type="range"]{flex:1;accent-color:var(--accent)}
 .row output{font-family:var(--font-mono);font-size:12px;width:38px;text-align:right;color:var(--muted)}
+.opac{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:8px}
+.opac input[type="range"]{width:100%;margin:0;accent-color:var(--accent)}
+.pct{display:flex;align-items:center;gap:3px;width:72px}
+.pct .txt{height:28px;padding:0 4px;text-align:right;font-family:var(--font-mono);font-size:12px}
+.pct span{font-size:12px;color:var(--muted)}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 textarea.txt{height:auto;min-height:64px;padding:6px 8px;resize:vertical}
 .attrs{display:flex;flex-direction:column;gap:4px}
@@ -570,6 +575,16 @@ function paintClick(e){const el=paintTarget(e.target);if(!el)return;const cs=get
   const p=e.shiftKey?'stroke':'fill',v=style[p];
   setP(el,p,v);if(p==='stroke'&&v!=='none'&&!getP(el,'stroke-width')&&(parseFloat(cs.strokeWidth)||0)<=1)setP(el,'stroke-width',String(style.sw||2));
   commit();drawOverlay();}
+/* ---------- opacity ---------- */
+const OPAC=['opacity','fill-opacity','stroke-opacity'];
+/* setP handles CSS rules that would beat the attribute; 1 is written out only if a rule still makes it see-through. */
+function setOpacity(el,v){setP(el,'opacity',+v===1?null:String(v));if(+v===1&&+getComputedStyle(el).opacity!==1)setP(el,'opacity','1');}
+const drawnInside=el=>[...el.querySelectorAll('*')].filter(n=>!n.closest('defs,clipPath,mask,pattern,symbol,marker')&&!NONVISUAL.includes(tagOf(n)));
+/* True if anything inside `el` (or el's own fill/stroke) is see-through on top of el's opacity. */
+function hasInnerOpacity(el){const cs=getComputedStyle(el);if(+cs.fillOpacity<1||+cs.strokeOpacity<1)return true;
+  return drawnInside(el).some(n=>{const c=getComputedStyle(n);return+c.opacity<1||+c.fillOpacity<1||+c.strokeOpacity<1;});}
+function clearInnerOpacity(el){for(const n of[el,...drawnInside(el)])for(const p of OPAC){if(n===el&&p==='opacity')continue;
+  setP(n,p,null);if(+getComputedStyle(n).getPropertyValue(p)<1)setP(n,p,'1');}}
 function renderPaintPanel(){const palette=docPalette();
   const row=(key,lab,p)=>`<div class="paint"><span class="pl">${lab}</span><input type="color" id="b${key}C" value="${toHex(style[p])||'#000000'}" aria-label="${lab} color">
     <input class="txt mono" id="b${key}T" value="${esc(style[p])}" spellcheck="false" aria-label="${lab} value"><button class="mini" id="b${key}N" title="Set to none">None</button></div>
@@ -613,11 +628,15 @@ function renderPanel(){
   const paintRow=(key,lab,val,ph,prop)=>`<div class="paint"><span class="pl">${lab}</span><input type="color" id="p${key}C" value="${toHex(val)||'#000000'}" aria-label="${lab} color">
     <input class="txt mono" id="p${key}T" value="${esc(val||'')}" placeholder="${ph}" spellcheck="false" aria-label="${lab} value"><button class="mini" id="p${key}N" title="Set to none">None</button></div>
     <div class="swatches" data-key="${key}" data-prop="${prop}">${palette.map(c=>`<button data-c="${c}" style="background:${c}" class="${(toHex(val)||'')===c?'cur':''}" title="${c}" aria-label="${lab} ${c}"></button>`).join('')}</div>`;
-  const op=el.getAttribute('opacity')??'1';
+  const ops=selection.map(e=>+getComputedStyle(e).opacity),mixed=ops.some(v=>Math.abs(v-ops[0])>.001),op=String(Math.round(ops[0]*100)/100);
+  const inner=selection.some(hasInnerOpacity);
   let h=`<section class="sec"><div class="sel-title"><strong>${one?esc(label(one)):`${selection.length} objects selected`}</strong>${one?`<span class="tag">&lt;${t}&gt;</span>`:''}</div>
     ${paintRow('Fill','Fill',getP(el,'fill'),'default: black','fill')}${paintRow('Stroke','Stroke',getP(el,'stroke'),'none','stroke')}
     <div class="grid2"><label class="fld"><span>Width</span><input id="pSw" type="number" min="0" step="0.5" value="${esc(getP(el,'stroke-width')||'')}" placeholder="1"></label>
-    <div class="row"><input id="pOp" type="range" min="0" max="1" step="0.05" value="${esc(op)}" aria-label="Opacity"><output id="pOpO">${Math.round(+op*100)}%</output></div></div></section>
+    </div>
+    <div class="opac"><span class="pl">Opacity</span><input id="pOp" type="range" min="0" max="1" step="0.01" value="${esc(op)}" aria-label="Opacity">
+      <label class="pct"><input class="txt" id="pOpN" type="number" min="0" max="100" step="1" value="${mixed?'':Math.round(+op*100)}" placeholder="Mixed" aria-label="Opacity in percent" title="Type 0–100 and press Enter"><span>%</span></label></div>
+    ${mixed||inner?`<div class="btns"><button class="mini" id="pOpU" title="Give every selected shape the same opacity and remove the opacity, fill-opacity and stroke-opacity inside them, so they all look equally see-through">Make opacity uniform</button></div>`:''}</section>
     <section class="sec"><h3>Position &amp; size</h3><div class="grid2">
     <label class="fld"><span>X</span><input id="gX" type="number" step="any"></label><label class="fld"><span>Y</span><input id="gY" type="number" step="any"></label>
     <label class="fld"><span>W</span><input id="gW" type="number" step="any" min="0"></label><label class="fld"><span>H</span><input id="gH" type="number" step="any" min="0"></label></div></section>`;
@@ -640,7 +659,12 @@ function renderPanel(){
       const v=b.dataset.c;applyPaint(p,v);c.value=v;tx.value=v;style[p]=v;
       b.parentNode.querySelectorAll('.cur').forEach(x=>x.classList.remove('cur'));b.classList.add('cur');commit();});}
   const sw=$('#pSw');sw.addEventListener('input',()=>{applyPaint('stroke-width',sw.value===''?null:sw.value);if(sw.value!=='')style.sw=+sw.value;});sw.addEventListener('change',commit);
-  const po=$('#pOp');po.addEventListener('input',()=>{selection.forEach(e=>po.value==='1'?e.removeAttribute('opacity'):e.setAttribute('opacity',po.value));$('#pOpO').textContent=Math.round(po.value*100)+'%';});
+  const po=$('#pOp'),pn=$('#pOpN');po.addEventListener('input',()=>{selection.forEach(e=>setOpacity(e,po.value));pn.value=Math.round(po.value*100);});
+  pn.addEventListener('change',()=>{const n=parseFloat(pn.value);if(isNaN(n)){renderPanel();return;}const v=Math.round(clamp(n,0,100))/100;
+    pn.value=Math.round(v*100);po.value=v;selection.forEach(e=>setOpacity(e,v));commit();renderPanel();});
+  pn.addEventListener('keydown',e=>{if(e.key==='Enter')pn.blur();});
+  const pu=$('#pOpU');if(pu)pu.addEventListener('click',()=>{const v=po.value;selection.forEach(e=>{clearInnerOpacity(e);setOpacity(e,v);});commit();renderPanel();
+    toast(`${selection.length} shape${selection.length>1?'s':''} now at ${Math.round(v*100)}% opacity. Press Ctrl+Z to undo`);});
   po.addEventListener('change',commit);
   ['gX','gY','gW','gH'].forEach(id=>$('#'+id).addEventListener('change',applyGeom));
   const pt=$('#pText');if(pt){pt.addEventListener('input',()=>{one.textContent=pt.value;drawOverlay();renderLayers();});pt.addEventListener('change',commit);
