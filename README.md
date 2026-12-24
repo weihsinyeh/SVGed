@@ -66,6 +66,12 @@ Fonts load from Google Fonts. Offline, the editor still works and uses system fo
 - Set the page width and height in the right panel when nothing is selected
 - **Fit page to drawing** shrinks or grows the page to the edges of everything drawn, including strokes, and moves the drawing to the top-left corner. Ctrl+Z undoes it
 
+**Themes**
+- Pick a color theme from **Theme** at the top right. The choice is remembered
+- **Macaron**: soft pastel colors (cream, pistachio, sky, peach, lavender, raspberry). It follows the system's light or dark mode
+- **Picasso**: bold colors in tension (cobalt, vermilion, ochre, emerald, violet) with heavy black outlines and offset shadows
+- The preset color swatches change with the theme. Your drawing's colors are never changed
+
 **Safety net**
 - Undo and redo (up to 200 steps)
 - The current drawing is autosaved in the browser's local storage and restored when you reopen the page

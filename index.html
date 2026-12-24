@@ -12,28 +12,68 @@
 <style>
 /* Layout: drafting-table editor — tool rail · paper on a cool grey desk · inspector with properties / layers / live code */
 :root{
-  --bg:#ECEEF3; --surface:#FFFFFF; --surface-2:#F4F5F8; --fg:#1A1F2E; --muted:#5C6478; --line:#D8DCE5;
-  --canvas:#DFE2EA; --accent:#2F5BEA; --accent-fg:#FFFFFF; --accent-weak:#E4EAFD;
-  --sel:#2F5BEA; --sel-fill:rgba(47,91,234,.08); --danger:#C2352B; --ok:#1E8556;
-  --paper:#FFFFFF; --grid:#E4E7EE; --shadow:rgba(22,32,64,.16);
+  /* Macaron palette: cream, pistachio, sky, peach, lavender and raspberry, with cocoa-plum text */
+  --bg:#FFF6EE; --surface:#F3FAEA; --surface-2:#E6F2FF; --fg:#4A3A48; --muted:#85707F; --line:#EBDCD3;
+  --canvas:#FFE1CC; --accent:#7A5CC4; --accent-fg:#FFFFFF; --accent-weak:#EEE5FF;
+  --primary:#D9C8F5; --primary-fg:#3B2A63; --primary-line:#C4AEEC;
+  --sel:#DE5F8C; --sel-fill:rgba(222,95,140,.10); --danger:#C9475F; --ok:#2E8A63;
+  --paper:#FFFFFF; --grid:#F6E7EC; --shadow:rgba(150,100,110,.20);
   --font-ui:"IBM Plex Sans","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
   --font-display:"Space Grotesk","IBM Plex Sans","Noto Sans TC",sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#0F1218; --surface:#171B23; --surface-2:#1E2330; --fg:#E6E9F1; --muted:#97A0B4; --line:#2A303D;
-    --canvas:#0A0C11; --accent:#7D9BFF; --accent-fg:#0B1020; --accent-weak:#232E4D;
-    --sel:#6B8DFF; --sel-fill:rgba(107,141,255,.14); --danger:#FF7B6F; --ok:#4CC38A; --shadow:rgba(0,0,0,.55);
+    --bg:#1E1820; --surface:#28212B; --surface-2:#332A37; --fg:#F7EAF0; --muted:#BCA8B8; --line:#43384A;
+    --canvas:#171217; --accent:#C9B2FF; --accent-fg:#22163A; --accent-weak:#3A2E52;
+    --primary:#C9B2FF; --primary-fg:#22163A; --primary-line:#C9B2FF;
+    --sel:#FF9EC2; --sel-fill:rgba(255,158,194,.14); --danger:#FF8FA3; --ok:#8FE0B8; --shadow:rgba(0,0,0,.55);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0F1218; --surface:#171B23; --surface-2:#1E2330; --fg:#E6E9F1; --muted:#97A0B4; --line:#2A303D;
-  --canvas:#0A0C11; --accent:#7D9BFF; --accent-fg:#0B1020; --accent-weak:#232E4D;
-  --sel:#6B8DFF; --sel-fill:rgba(107,141,255,.14); --danger:#FF7B6F; --ok:#4CC38A; --shadow:rgba(0,0,0,.55);
+  --bg:#1E1820; --surface:#28212B; --surface-2:#332A37; --fg:#F7EAF0; --muted:#BCA8B8; --line:#43384A;
+  --canvas:#171217; --accent:#C9B2FF; --accent-fg:#22163A; --accent-weak:#3A2E52;
+  --primary:#C9B2FF; --primary-fg:#22163A; --primary-line:#C9B2FF;
+  --sel:#FF9EC2; --sel-fill:rgba(255,158,194,.14); --danger:#FF8FA3; --ok:#8FE0B8; --shadow:rgba(0,0,0,.55);
   color-scheme:dark;
 }
+/* Picasso theme: bold primaries in tension (cobalt, vermilion, ochre, emerald), heavy black outlines, offset shadows */
+:root[data-palette="picasso"]{
+  --bg:#F2B705; --surface:#FBF4E4; --surface-2:#F1E3C2; --fg:#141414; --muted:#5B4B3A; --line:#141414;
+  --canvas:#1E3FAE; --accent:#D7261E; --accent-fg:#FFFFFF; --accent-weak:#FBD5CC;
+  --primary:#D7261E; --primary-fg:#FFFFFF; --primary-line:#141414;
+  --sel:#0B8F5A; --sel-fill:rgba(11,143,90,.12); --danger:#B3121B; --ok:#0B7A4C;
+  --paper:#FFFDF6; --grid:#EFE5D0; --shadow:rgba(20,20,20,.45);
+  --green:#0B8F5A; --green-dark:#086B43; --on-green:#FBF4E4;
+  --violet:#7A2E8E; --violet-dark:#5E2070; --violet-weak:#EEDCF3;
+  color-scheme:light;
+}
+:root[data-palette="picasso"] .tools,:root[data-palette="picasso"] .panel,:root[data-palette="picasso"] .wrap{border:2px solid var(--fg);border-radius:3px;box-shadow:5px 5px 0 var(--fg)}
+:root[data-palette="picasso"] .btn{border:2px solid var(--fg);border-radius:3px}
+:root[data-palette="picasso"] .btn.primary{box-shadow:3px 3px 0 var(--fg)}
+:root[data-palette="picasso"] .btn.primary:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--fg)}
+:root[data-palette="picasso"] .brand h1{color:var(--accent);text-shadow:2px 2px 0 var(--canvas);letter-spacing:.04em}
+:root[data-palette="picasso"] .tools{background:var(--green)}
+:root[data-palette="picasso"] .tool{color:var(--on-green)}
+:root[data-palette="picasso"] .tool:hover{background:var(--green-dark);color:#fff}
+:root[data-palette="picasso"] .tool kbd{background:none;border:0;padding:0;color:inherit;opacity:.85;font-weight:600}
+:root[data-palette="picasso"] .tool[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+:root[data-palette="picasso"] .tabs{background:var(--green);border-bottom:2px solid var(--fg)}
+:root[data-palette="picasso"] .tabs button{color:var(--on-green);opacity:.8}
+:root[data-palette="picasso"] .tabs button[aria-selected="true"]{color:#fff;opacity:1}
+:root[data-palette="picasso"] .sec h3{color:var(--violet)}
+:root[data-palette="picasso"] .btn.icon{background:var(--violet);color:var(--on-green)}
+:root[data-palette="picasso"] .btn.icon:hover:not(:disabled){background:var(--violet-dark)}
+:root[data-palette="picasso"] .btn:not(.primary):not(.icon):hover,:root[data-palette="picasso"] .mini:hover{background:var(--violet-weak)}
+:root[data-palette="picasso"] .status span{background:var(--violet);color:var(--on-green);border:2px solid var(--fg)}
+:root[data-palette="picasso"] .layer.on{background:var(--violet-weak);box-shadow:inset 4px 0 0 var(--violet)}
+:root[data-palette="picasso"] :focus-visible{outline-color:var(--violet)}
+:root[data-palette="picasso"] input[type="range"],:root[data-palette="picasso"] .chk input{accent-color:var(--green)}
+:root[data-palette="picasso"] .tabs button[aria-selected="true"]{border-bottom-width:4px}
+:root[data-palette="picasso"] #paper{filter:drop-shadow(6px 6px 0 #141414)}
+.theme select{height:32px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+:root[data-palette="picasso"] .theme select{border:2px solid var(--fg);border-radius:3px}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;line-height:1.45}
 *{box-sizing:border-box}
@@ -51,7 +91,7 @@ button,input,textarea{font:inherit;color:inherit}
 .group{display:flex;align-items:center;gap:4px}
 .btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--surface-2)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
+.btn.primary{background:var(--primary);border-color:var(--primary-line);color:var(--primary-fg);font-weight:600}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn.icon{width:32px;padding:0;justify-content:center}
 .btn:disabled{opacity:.4;cursor:default}
@@ -211,6 +251,8 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
       <button class="btn icon" id="zoomIn" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
       <button class="btn" id="fitBtn" title="Fit the page in view (F)">Fit</button>
     </div>
+    <label class="group theme" title="Color theme of the editor and the preset swatches"><span class="chip">Theme</span>
+      <select id="themeSel" aria-label="Color theme"><option value="macaron">Macaron</option><option value="picasso">Picasso</option></select></label>
   </header>
 
   <nav class="tools" aria-label="Tools">
@@ -588,7 +630,15 @@ const HINTS={select:'Click a shape to edit it, drag on empty space to box-select
   paint:'Click a shape to fill it with the current color. Shift-click: stroke. Alt-click: pick up its colors'};
 
 /* ---------- paint helpers ---------- */
-const PALETTE=['#000000','#ffffff','#293241','#3d5a80','#98c1d9','#2f5bea','#2a9d8f','#57cc99','#f2c14e','#f2a541','#e07a5f','#d62828','#c86bfa','#9e9e9e'];
+/* Preset swatches follow the editor theme. */
+const PALETTES={
+  macaron:['#000000','#ffffff','#4a3a48','#f7a8b8','#de5f8c','#ffc09f','#ffe29a','#b8e0a8','#9eddc8','#a8d0f0','#8ea8e8','#c9b2f2','#a98bd8','#bfb6ba'],
+  picasso:['#000000','#ffffff','#3b2a20','#d7261e','#e8772e','#f2b705','#b05cc8','#0b8f5a','#3fa7d6','#1e3fae','#7a2e8e','#e85d9b','#f4ecd8','#6a9a1f']};
+let PALETTE=PALETTES.macaron;
+function applyTheme(t){if(!PALETTES[t])t='macaron';document.documentElement.dataset.palette=t;PALETTE=PALETTES[t];$('#themeSel').value=t;
+  try{localStorage.setItem(STORE+'-theme',t);}catch(_){}}
+{let t='macaron';try{t=localStorage.getItem(STORE+'-theme')||t;}catch(_){}applyTheme(t);}
+$('#themeSel').addEventListener('change',e=>{applyTheme(e.target.value);renderPanel();});
 const c2=document.createElement('canvas').getContext('2d');
 function toHex(v){if(!v||v==='none'||/^url|currentcolor|inherit/i.test(v))return null;c2.fillStyle='#000';c2.fillStyle=v;const o=c2.fillStyle;return/^#[0-9a-f]{6}$/i.test(o)?o:null;}
 const getP=(el,p)=>el.style.getPropertyValue(p)||el.getAttribute(p);
