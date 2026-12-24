@@ -319,7 +319,11 @@ const num=(el,a)=>parseFloat(el.getAttribute(a))||0;
 const tagOf=el=>el.tagName.toLowerCase();
 const snapV=v=>opts.snap?Math.round(v/GRID)*GRID:v;
 const snapP=p=>({x:snapV(p.x),y:snapV(p.y)});
-const isTyping=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
+const isTyping=t=>t&&(t.tagName==='TEXTAREA'||t.isContentEditable||
+  (t.tagName==='INPUT'&&!/^(range|checkbox|radio|color|button|submit|reset|file)$/.test(t.type)));
+/* Physical key for letters and digits, so shortcuts still work with a Zhuyin/Pinyin IME or a non-Latin layout */
+const keyOf=e=>{const c=e.code||'';if(/^Key[A-Z]$/.test(c))return c.slice(3).toLowerCase();if(/^Digit\d$/.test(c))return c.slice(5);
+  if(c==='Equal')return e.shiftKey?'+':'=';if(c==='Minus')return '-';if(c==='Space')return ' ';return (e.key||'').toLowerCase();};
 const hasT=el=>(el.getAttribute('transform')||'').trim()!=='';
 const saveAttrs=el=>Array.from(el.attributes,a=>[a.name,a.value]);
 function restoreAttrs(el,saved){while(el.attributes.length)el.removeAttribute(el.attributes[0].name);for(const[k,v]of saved)el.setAttribute(k,v);}
@@ -638,7 +642,7 @@ let PALETTE=PALETTES.picasso;
 function applyTheme(t){if(!PALETTES[t])t='picasso';document.documentElement.dataset.palette=t;PALETTE=PALETTES[t];$('#themeSel').value=t;
   try{localStorage.setItem(STORE+'-theme',t);}catch(_){}}
 {let t='picasso';try{t=localStorage.getItem(STORE+'-theme')||t;}catch(_){}applyTheme(t);}
-$('#themeSel').addEventListener('change',e=>{applyTheme(e.target.value);renderPanel();});
+$('#themeSel').addEventListener('change',e=>{applyTheme(e.target.value);renderPanel();e.target.blur();});
 const c2=document.createElement('canvas').getContext('2d');
 function toHex(v){if(!v||v==='none'||/^url|currentcolor|inherit/i.test(v))return null;c2.fillStyle='#000';c2.fillStyle=v;const o=c2.fillStyle;return/^#[0-9a-f]{6}$/i.test(o)?o:null;}
 const getP=(el,p)=>el.style.getPropertyValue(p)||el.getAttribute(p);
@@ -1047,7 +1051,7 @@ wrap.addEventListener('wheel',e=>{e.preventDefault();const rc=wrap.getBoundingCl
   else{view.x+=e.deltaX/view.z;view.y+=e.deltaY/view.z;applyView();}},{passive:false});
 
 /* ---------- keyboard / clipboard ---------- */
-document.addEventListener('keydown',e=>{if(isTyping(e.target))return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+document.addEventListener('keydown',e=>{if(isTyping(e.target))return;const mod=e.ctrlKey||e.metaKey,k=keyOf(e);
   if(mod){if(k==='z'){e.preventDefault();e.shiftKey?redo():undo();}else if(k==='y'){e.preventDefault();redo();}
     else if(k==='d'){e.preventDefault();duplicate();}else if(k==='a'){e.preventDefault();selectAll();}
     else if(k==='g'){e.preventDefault();e.shiftKey?ungroup():group();}
@@ -1065,7 +1069,7 @@ document.addEventListener('keydown',e=>{if(isTyping(e.target))return;const mod=e
   if(k===' '){e.preventDefault();if(!spaceDown){spaceDown=true;wrap.classList.add('space');}return;}
   const map={v:'select',r:'rect',e:'ellipse',l:'line',p:'pencil',t:'text',h:'hand',b:'paint'};if(map[k]){setTool(map[k]);return;}
   if(k==='f'){fit();return;}if(k==='='||k==='+')zoomAt(1.25,wrap.clientWidth/2,wrap.clientHeight/2);if(k==='-')zoomAt(.8,wrap.clientWidth/2,wrap.clientHeight/2);});
-document.addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;wrap.classList.remove('space');}});
+document.addEventListener('keyup',e=>{if(keyOf(e)===' '){spaceDown=false;wrap.classList.remove('space');}});
 document.addEventListener('paste',e=>{if(isTyping(e.target))return;let txt=(e.clipboardData&&e.clipboardData.getData('text'))||'';
   if(!/<svg[\s>]/i.test(txt))txt=lastCopied;if(!txt)return;e.preventDefault();
   try{if(importAdd(txt))toast('Pasted');}catch(err){toast('Couldn’t paste: '+err.message);}});
@@ -1165,7 +1169,7 @@ async function openDialog(){if(window.showOpenFilePicker&&!inFrame){
     try{const[h]=await window.showOpenFilePicker({types:[{description:'SVG image',accept:{'image/svg+xml':['.svg']}}]});openFile(await h.getFile(),h);}
     catch(err){if(!err||err.name!=='AbortError')$('#fileIn').click();}return;}
   $('#fileIn').click();}
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save(e.shiftKey);}},true);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&keyOf(e)==='s'){e.preventDefault();save(e.shiftKey);}},true);
 $('#saveBtn').addEventListener('click',()=>save(false));$('#saveAsBtn').addEventListener('click',()=>save(true));
 $('#openBtn').addEventListener('click',openDialog);
 $('#fileIn').addEventListener('change',e=>{openFile(e.target.files[0]);e.target.value='';});
