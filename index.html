@@ -106,6 +106,10 @@ button,input,textarea{font:inherit;color:inherit}
 .fld input{border:0;background:transparent;width:100%;min-width:0;font-family:var(--font-mono);font-size:13px;font-variant-numeric:tabular-nums;outline:none}
 .fld:focus-within{border-color:var(--accent)}
 .paint{display:grid;grid-template-columns:52px 32px minmax(0,1fr) auto;gap:6px;align-items:center}
+.paint.wide{grid-template-columns:42px 32px minmax(0,1fr) auto 70px}
+.paint.wide .mini{padding:0 7px}
+.paint.wide .txt{padding:0 5px}
+.paint.wide+.swatches{padding-left:48px}
 .pl{font-size:13px;color:var(--muted)}
 .swatches{display:flex;flex-wrap:wrap;gap:4px;padding-left:58px;margin-top:-4px}
 .swatches button{width:20px;height:20px;border-radius:4px;border:1px solid var(--line);padding:0;cursor:pointer}
@@ -592,7 +596,28 @@ function setP(el,p,v){el.style.removeProperty(p);if(el.getAttribute('style')==='
   const viaAttr=getComputedStyle(el).getPropertyValue(p);el.style.setProperty(p,v);
   if(getComputedStyle(el).getPropertyValue(p)===viaAttr){el.style.removeProperty(p);if(el.getAttribute('style')==='')el.removeAttribute('style');}}
 const SHAPES=['path','rect','circle','ellipse','line','polyline','polygon','text','tspan','use','g'];
-function applyPaint(p,v){for(const el of selection){const tg=tagOf(el)==='g'?[el,...[...el.querySelectorAll('*')].filter(x=>SHAPES.includes(tagOf(x))&&!x.closest('defs,clipPath,mask,pattern,symbol'))]:[el];tg.forEach(x=>setP(x,p,v));}drawOverlay();}
+/* Before a fill is removed, each drawn part that has no stroke of its own gets a stroke in its current fill color,
+   so it stays visible as an outline instead of disappearing. Parts inside groups use their own (possibly inherited) fill. */
+function strokeFromFill(els){let n=0;
+  for(const el of els)for(const x of[el,...el.querySelectorAll('*')]){const t=tagOf(x);
+    if(CONTAINERS.includes(t)||NONVISUAL.includes(t)||t==='image'||t==='tspan'||x.closest('defs,clipPath,mask,pattern,symbol,marker'))continue;
+    const cs=getComputedStyle(x);if(cs.display==='none'||!cs.fill||cs.fill==='none')continue;
+    if(cs.stroke&&cs.stroke!=='none'&&parseFloat(cs.strokeWidth)>0)continue;
+    setP(x,'stroke',toHex(cs.fill)||cs.fill);if(!(parseFloat(cs.strokeWidth)>0))setP(x,'stroke-width','1');n++;}
+  if(n)toast(`${n} shape${n>1?'s':''} got a stroke in ${n>1?'their':'its'} fill color, so ${n>1?'they stay':'it stays'} visible. Press Ctrl+Z to undo`);
+  return n;}
+/* "= Fill" / "= Stroke" buttons: every drawn part gets its own current fill (or stroke) color copied to the other one,
+   replacing what was there. Parts without a color to copy are left alone, and so are lines when copying to fill
+   (a line has no inside to fill). */
+function copyPaint(els,from,to){let n=0;
+  for(const el of els)for(const x of[el,...el.querySelectorAll('*')]){const t=tagOf(x);
+    if(CONTAINERS.includes(t)||NONVISUAL.includes(t)||t==='image'||t==='tspan'||x.closest('defs,clipPath,mask,pattern,symbol,marker'))continue;
+    if(to==='fill'&&t==='line')continue;
+    const cs=getComputedStyle(x),v=cs.getPropertyValue(from);if(cs.display==='none'||!v||v==='none')continue;
+    if(from==='stroke'&&!(parseFloat(cs.strokeWidth)>0))continue;
+    setP(x,to,toHex(v)||v);if(to==='stroke'&&!(parseFloat(cs.strokeWidth)>0))setP(x,'stroke-width','1');n++;}
+  return n;}
+function applyPaint(p,v){if(p==='fill'&&v==='none')strokeFromFill(selection);for(const el of selection){const tg=tagOf(el)==='g'?[el,...[...el.querySelectorAll('*')].filter(x=>SHAPES.includes(tagOf(x))&&!x.closest('defs,clipPath,mask,pattern,symbol'))]:[el];tg.forEach(x=>setP(x,p,v));}drawOverlay();}
 
 /* ---------- panel ---------- */
 const NAMES={rect:'Rectangle',ellipse:'Ellipse',circle:'Circle',line:'Line',path:'Path',polygon:'Polygon',polyline:'Polyline',g:'Group',text:'Text',image:'Image',use:'Use',defs:'Definitions',style:'Stylesheet'};
@@ -609,6 +634,7 @@ function paintClick(e){const el=paintTarget(e.target);if(!el)return;const cs=get
     if(f)style.fill=f;if(s)style.stroke=s;renderPanel();toast(`Picked fill ${f||'(gradient, kept current)'} and stroke ${s||'(gradient, kept current)'}`);return;}
   if(tagOf(el)==='image'){toast('Images can’t be recolored');return;}
   const p=e.shiftKey?'stroke':'fill',v=style[p];
+  if(p==='fill'&&v==='none')strokeFromFill([el]);
   setP(el,p,v);if(p==='stroke'&&v!=='none'&&!getP(el,'stroke-width')&&(parseFloat(cs.strokeWidth)||0)<=1)setP(el,'stroke-width',String(style.sw||2));
   commit();drawOverlay();}
 /* ---------- opacity ---------- */
@@ -661,13 +687,13 @@ function renderPanel(){
   }
   const one=selection.length===1?selection[0]:null,el=selection[0],t=tagOf(el);
   const palette=docPalette();
-  const paintRow=(key,lab,val,ph,prop)=>`<div class="paint"><span class="pl">${lab}</span><input type="color" id="p${key}C" value="${toHex(val)||'#000000'}" aria-label="${lab} color">
-    <input class="txt mono" id="p${key}T" value="${esc(val||'')}" placeholder="${ph}" spellcheck="false" aria-label="${lab} value"><button class="mini" id="p${key}N" title="Set to none">None</button></div>
+  const paintRow=(key,lab,val,ph,prop,extra='')=>`<div class="paint${extra?' wide':''}"><span class="pl">${lab}</span><input type="color" id="p${key}C" value="${toHex(val)||'#000000'}" aria-label="${lab} color">
+    <input class="txt mono" id="p${key}T" value="${esc(val||'')}" placeholder="${ph}" spellcheck="false" aria-label="${lab} value"><button class="mini" id="p${key}N" title="Set to none">None</button>${extra}</div>
     <div class="swatches" data-key="${key}" data-prop="${prop}">${palette.map(c=>`<button data-c="${c}" style="background:${c}" class="${(toHex(val)||'')===c?'cur':''}" title="${c}" aria-label="${lab} ${c}"></button>`).join('')}</div>`;
   const ops=selection.map(e=>+getComputedStyle(e).opacity),mixed=ops.some(v=>Math.abs(v-ops[0])>.001),op=String(Math.round(ops[0]*100)/100);
   const inner=selection.some(hasInnerOpacity);
   let h=`<section class="sec"><div class="sel-title"><strong>${one?esc(label(one)):`${selection.length} objects selected`}</strong>${one?`<span class="tag">&lt;${t}&gt;</span>`:''}</div>
-    ${paintRow('Fill','Fill',getP(el,'fill'),'default: black','fill')}${paintRow('Stroke','Stroke',getP(el,'stroke'),'none','stroke')}
+    ${paintRow('Fill','Fill',getP(el,'fill'),'default: black','fill','<button class="mini" id="pFillS" title="Copy each shape’s stroke color to its fill. Inside a group, every part uses its own stroke">= Stroke</button>')}${paintRow('Stroke','Stroke',getP(el,'stroke'),'none','stroke','<button class="mini" id="pStrokeF" title="Copy each shape’s fill color to its stroke. Inside a group, every part uses its own fill">= Fill</button>')}
     <div class="grid2"><label class="fld"><span>Width</span><input id="pSw" type="number" min="0" step="0.5" value="${esc(getP(el,'stroke-width')||'')}" placeholder="1"></label>
     </div>
     <div class="opac"><span class="pl">Opacity</span><input id="pOp" type="range" min="0" max="1" step="0.01" value="${esc(op)}" aria-label="Opacity">
@@ -696,6 +722,9 @@ function renderPanel(){
     panelBody.querySelector(`.swatches[data-key="${key}"]`).addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;
       const v=b.dataset.c;applyPaint(p,v);c.value=v;tx.value=v;style[p]=v;
       b.parentNode.querySelectorAll('.cur').forEach(x=>x.classList.remove('cur'));b.classList.add('cur');commit();});}
+  for(const[id,from,to]of[['pStrokeF','fill','stroke'],['pFillS','stroke','fill']])$('#'+id).addEventListener('click',()=>{const n=copyPaint(selection,from,to);
+    if(!n){toast(`These shapes have no ${from} color to copy`);return;}commit();renderPanel();
+    toast(`${to[0].toUpperCase()+to.slice(1)} set to the ${from} color on ${n} shape${n>1?'s':''}. Press Ctrl+Z to undo`);});
   const sw=$('#pSw');sw.addEventListener('input',()=>{applyPaint('stroke-width',sw.value===''?null:sw.value);if(sw.value!=='')style.sw=+sw.value;});sw.addEventListener('change',commit);
   const po=$('#pOp'),pn=$('#pOpN');po.addEventListener('input',()=>{selection.forEach(e=>setOpacity(e,po.value));pn.value=Math.round(po.value*100);});
   pn.addEventListener('change',()=>{const n=parseFloat(pn.value);if(isNaN(n)){renderPanel();return;}const v=Math.round(clamp(n,0,100))/100;

@@ -37,6 +37,8 @@ Fonts load from Google Fonts. Offline, the editor still works and uses system fo
 - Resizing keeps stroke widths. The new size is written into the shape's own coordinates (including path data and every shape inside a group) instead of a scale transform
 - **Reset stroke scale** removes the scale transform from the selected shapes (for example, ones resized by an older version) without changing their size or position, so their strokes show at their `stroke-width` value again
 - Set fill, stroke, stroke width, and opacity with a color picker, preset swatches, or any CSS color value
+- **= Fill** (next to Stroke) copies each selected shape's fill color to its stroke, and **= Stroke** (next to Fill) copies the stroke color to the fill. Inside a group, such as an imported SVG, every part uses its own color, and the color it had is replaced. Parts with no color to copy are left alone, and lines never get a fill
+- Setting the fill to none (the **None** button, typing `none`, or the paint bucket) never makes a shape disappear: any part without a stroke first gets a stroke in its current fill color. Parts that already have a stroke keep it, and inside a group (such as an imported SVG) each part uses its own color. Ctrl+Z undoes the fill and the stroke together
 - Select several shapes and drag the opacity slider, or type a percentage (0–100) next to it, to give them all the same opacity. The box shows **Mixed** when they differ. **Make opacity uniform** also removes the `opacity`, `fill-opacity`, and `stroke-opacity` inside them (for example, inside an imported SVG), so every part looks equally see-through
 - Type exact X / Y / W / H values
 - Edit, add, or remove any attribute on the selected element
