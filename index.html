@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-palette="picasso">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -634,10 +634,10 @@ const HINTS={select:'Click a shape to edit it, drag on empty space to box-select
 const PALETTES={
   macaron:['#000000','#ffffff','#4a3a48','#f7a8b8','#de5f8c','#ffc09f','#ffe29a','#b8e0a8','#9eddc8','#a8d0f0','#8ea8e8','#c9b2f2','#a98bd8','#bfb6ba'],
   picasso:['#000000','#ffffff','#3b2a20','#d7261e','#e8772e','#f2b705','#b05cc8','#0b8f5a','#3fa7d6','#1e3fae','#7a2e8e','#e85d9b','#f4ecd8','#6a9a1f']};
-let PALETTE=PALETTES.macaron;
-function applyTheme(t){if(!PALETTES[t])t='macaron';document.documentElement.dataset.palette=t;PALETTE=PALETTES[t];$('#themeSel').value=t;
+let PALETTE=PALETTES.picasso;
+function applyTheme(t){if(!PALETTES[t])t='picasso';document.documentElement.dataset.palette=t;PALETTE=PALETTES[t];$('#themeSel').value=t;
   try{localStorage.setItem(STORE+'-theme',t);}catch(_){}}
-{let t='macaron';try{t=localStorage.getItem(STORE+'-theme')||t;}catch(_){}applyTheme(t);}
+{let t='picasso';try{t=localStorage.getItem(STORE+'-theme')||t;}catch(_){}applyTheme(t);}
 $('#themeSel').addEventListener('change',e=>{applyTheme(e.target.value);renderPanel();});
 const c2=document.createElement('canvas').getContext('2d');
 function toHex(v){if(!v||v==='none'||/^url|currentcolor|inherit/i.test(v))return null;c2.fillStyle='#000';c2.fillStyle=v;const o=c2.fillStyle;return/^#[0-9a-f]{6}$/i.test(o)?o:null;}
