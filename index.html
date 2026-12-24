@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-palette="picasso">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,7 +8,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600&display=swap">
 <style>
 /* Layout: drafting-table editor — tool rail · paper on a cool grey desk · inspector with properties / layers / live code */
 :root{
@@ -16,40 +16,16 @@
   --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
   --font-display:"Space Grotesk","IBM Plex Sans","Noto Sans TC",sans-serif;
 }
-/* Picasso theme: bold primaries in tension (cobalt, vermilion, ochre, emerald), heavy black outlines, offset shadows */
-:root[data-palette="picasso"]{
+/* Picasso palette: ochre ground, cobalt, vermilion and ink black on cream */
+:root{
   --bg:#F2B705; --surface:#FBF4E4; --surface-2:#F1E3C2; --fg:#141414; --muted:#5B4B3A; --line:#141414;
   --canvas:#1E3FAE; --accent:#D7261E; --accent-fg:#FFFFFF; --accent-weak:#FBD5CC;
   --primary:#D7261E; --primary-fg:#FFFFFF; --primary-line:#141414;
   --sel:#0B8F5A; --sel-fill:rgba(11,143,90,.12); --danger:#B3121B; --ok:#0B7A4C;
   --paper:#FFFDF6; --grid:#EFE5D0; --shadow:rgba(20,20,20,.45);
-  --green:#0B8F5A; --green-dark:#086B43; --on-green:#FBF4E4;
-  --violet:#7A2E8E; --violet-dark:#5E2070; --violet-weak:#EEDCF3;
+  --ink:#141414; --cream:#FBF4E4; --cobalt:#1E3FAE; --red:#D7261E; --ochre:#F2B705;
   color-scheme:light;
 }
-:root[data-palette="picasso"] .tools,:root[data-palette="picasso"] .panel,:root[data-palette="picasso"] .wrap{border:2px solid var(--fg);border-radius:3px;box-shadow:5px 5px 0 var(--fg)}
-:root[data-palette="picasso"] .btn{border:2px solid var(--fg);border-radius:3px}
-:root[data-palette="picasso"] .btn.primary{box-shadow:3px 3px 0 var(--fg)}
-:root[data-palette="picasso"] .btn.primary:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--fg)}
-:root[data-palette="picasso"] .brand h1{color:var(--accent);text-shadow:2px 2px 0 var(--canvas);letter-spacing:.04em}
-:root[data-palette="picasso"] .tools{background:var(--green)}
-:root[data-palette="picasso"] .tool{color:var(--on-green)}
-:root[data-palette="picasso"] .tool:hover{background:var(--green-dark);color:#fff}
-:root[data-palette="picasso"] .tool kbd{background:none;border:0;padding:0;color:inherit;opacity:.85;font-weight:600}
-:root[data-palette="picasso"] .tool[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
-:root[data-palette="picasso"] .tabs{background:var(--green);border-bottom:2px solid var(--fg)}
-:root[data-palette="picasso"] .tabs button{color:var(--on-green);opacity:.8}
-:root[data-palette="picasso"] .tabs button[aria-selected="true"]{color:#fff;opacity:1}
-:root[data-palette="picasso"] .sec h3{color:var(--violet)}
-:root[data-palette="picasso"] .btn.icon{background:var(--violet);color:var(--on-green)}
-:root[data-palette="picasso"] .btn.icon:hover:not(:disabled){background:var(--violet-dark)}
-:root[data-palette="picasso"] .btn:not(.primary):not(.icon):hover,:root[data-palette="picasso"] .mini:hover{background:var(--violet-weak)}
-:root[data-palette="picasso"] .status span{background:var(--violet);color:var(--on-green);border:2px solid var(--fg)}
-:root[data-palette="picasso"] .layer.on{background:var(--violet-weak);box-shadow:inset 4px 0 0 var(--violet)}
-:root[data-palette="picasso"] :focus-visible{outline-color:var(--violet)}
-:root[data-palette="picasso"] input[type="range"],:root[data-palette="picasso"] .chk input{accent-color:var(--green)}
-:root[data-palette="picasso"] .tabs button[aria-selected="true"]{border-bottom-width:4px}
-:root[data-palette="picasso"] #paper{filter:drop-shadow(6px 6px 0 #141414)}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;line-height:1.45}
 *{box-sizing:border-box}
@@ -199,6 +175,84 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
   .pane{max-height:none}
   .brand{width:100%}
 }
+/* ---------- Cubist skin: flat overlapping planes, off-axis blocks, heavy ink lines ---------- */
+:root{
+  --font-display:"Archivo Black","IBM Plex Sans",sans-serif;
+  & body{background:var(--ochre) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='0,58 0,100 46,100' fill='%231E3FAE'/%3E%3Cpolygon points='72,0 100,0 100,34' fill='%23D7261E'/%3E%3Cpolygon points='100,62 100,100 64,100' fill='%23141414'/%3E%3Cpolygon points='30,0 52,0 18,100 0,100 0,88' fill='%23FBF4E4' opacity='.35'/%3E%3C/svg%3E") center/100% 100% fixed no-repeat}
+
+  /* asymmetric grid: the inspector rises into the header row, the tool rail and inspector overlap the canvas */
+  & .app{grid-template-columns:56px minmax(0,1fr) 328px;column-gap:0;row-gap:14px;padding-block:14px 18px}
+  & .bar{grid-column:1/3;padding-right:24px}
+  & .panel{grid-column:3;grid-row:1/3;margin-left:-16px;z-index:2}
+  & .tools{grid-column:1;grid-row:2;margin-top:36px;margin-right:-14px;z-index:2}
+  & .wrap{grid-column:2;grid-row:2}
+
+  /* blocks: ink outlines, square corners, offset shadows */
+  & .tools,& .panel,& .wrap{border:3px solid var(--ink);border-radius:0;box-shadow:8px 8px 0 var(--ink)}
+  & .wrap{background:linear-gradient(152deg,transparent 0 58%,rgba(255,255,255,.07) 58% 76%,transparent 76%),linear-gradient(24deg,rgba(0,0,0,.14) 0 22%,transparent 22%),var(--cobalt)}
+  & .wrap::after{content:"";position:absolute;top:0;right:0;width:64px;height:64px;background:linear-gradient(225deg,var(--red) 0 50%,var(--ink) 50% calc(50% + 3px),transparent calc(50% + 3px));pointer-events:none}
+  & #paper{filter:drop-shadow(7px 7px 0 var(--ink))}
+
+  /* brand: collage letters, each its own plane */
+  & .brand{align-items:center;gap:14px}
+  & .brand h1{display:flex;font-size:30px;line-height:1;letter-spacing:0}
+  & .brand h1 b{display:inline-block;padding:4px 5px 3px;border:3px solid var(--ink);margin-left:-3px;font-weight:400}
+  & .brand h1 b:nth-child(1){background:var(--red);color:var(--cream);transform:rotate(-6deg)}
+  & .brand h1 b:nth-child(2){background:var(--cream);color:var(--ink);transform:translateY(4px)}
+  & .brand h1 b:nth-child(3){background:var(--cobalt);color:var(--cream);transform:rotate(4deg)}
+  & .brand h1 b:nth-child(4){background:var(--ink);color:var(--ochre);transform:translateY(-3px)}
+  & .brand h1 b:nth-child(5){background:var(--cream);color:var(--red);transform:rotate(-3deg)}
+  & .chip{color:var(--ink);font-weight:500}
+
+  /* buttons */
+  & .btn,& .mini{border:2px solid var(--ink);border-radius:0;background:var(--cream);font-weight:500}
+  & .btn:hover:not(:disabled),& .mini:hover{background:var(--ink);color:var(--cream)}
+  & .btn.primary{background:var(--red);color:var(--cream);box-shadow:4px 4px 0 var(--ink);transform:rotate(-2deg);font-family:var(--font-display);font-weight:400;letter-spacing:.04em}
+  & .btn.primary:hover{filter:none;background:var(--red);color:var(--cream)}
+  & .btn.primary:active{transform:rotate(-2deg) translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  & .btn.icon{background:var(--cobalt);color:var(--cream)}
+  & .zoom{font-weight:500}
+
+  /* tool rail: ink strip, the active tool tilts out as a red plane */
+  & .tools{background:var(--ink);padding:6px;gap:6px}
+  & .tool{border-radius:0;color:var(--cream);width:40px;height:40px}
+  & .tool:hover{background:var(--cobalt);color:var(--cream)}
+  & .tool kbd{background:none;border:0;padding:0;color:inherit;opacity:.6}
+  & .tool[aria-pressed="true"]{background:var(--red);color:var(--cream);transform:rotate(-6deg) scale(1.08);box-shadow:3px 3px 0 var(--ochre)}
+
+  /* inspector */
+  & .panel{background:var(--cream)}
+  & .tabs{background:var(--ink);padding:6px 6px 0;border-bottom:0;gap:4px}
+  & .tabs button{color:var(--cream);opacity:.7;border:0;font-family:var(--font-display);font-weight:400;font-size:13px;letter-spacing:.03em}
+  & .tabs button[aria-selected="true"]{opacity:1;background:var(--cream);color:var(--ink);clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+  & .sec{border-bottom:3px solid var(--ink);padding:16px 16px 14px}
+  & .sec h3{align-self:flex-start;background:var(--ink);color:var(--cream);font-family:var(--font-display);font-weight:400;font-size:11px;letter-spacing:.1em;padding:4px 14px 3px 10px;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+  & .sec h3 .cnt{color:var(--ochre)}
+  & .fld,& .txt,& input[type="color"]{border:2px solid var(--ink);border-radius:0;background:var(--surface)}
+  & .fld:focus-within,& .txt:focus{border-color:var(--cobalt);box-shadow:3px 3px 0 var(--cobalt)}
+  & .swatches button{border:2px solid var(--ink);border-radius:0}
+  & .swatches button.cur{outline:3px solid var(--red);outline-offset:1px}
+  & kbd{border:2px solid var(--ink);border-radius:0;background:var(--surface)}
+  & input[type="range"],& .chk input{accent-color:var(--red)}
+  & .layer{border-radius:0}
+  & .layer.on{background:var(--accent-weak);box-shadow:inset 5px 0 0 var(--red)}
+  & .code-bar{border-bottom:3px solid var(--ink)}
+  & #code{background:var(--surface)}
+  & :focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
+
+  /* status chips and toast */
+  & .status span{background:var(--ink);color:var(--cream);border:0;border-radius:0}
+  & .toast{border-radius:0;background:var(--ink);color:var(--cream);box-shadow:5px 5px 0 var(--red)}
+  & .drop{border-radius:0;border:3px dashed var(--ink)}
+
+  @media (max-width:820px){
+    & .app{grid-template-columns:minmax(0,1fr);row-gap:12px}
+    & .bar,& .panel,& .tools,& .wrap{grid-column:1;grid-row:auto;margin:0}
+    & .tools,& .panel,& .wrap{box-shadow:5px 5px 0 var(--ink)}
+    & .brand h1{font-size:24px}
+    & .group{flex-wrap:wrap;row-gap:8px}
+  }
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -206,7 +260,7 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
 
 <div class="app">
   <header class="bar">
-    <div class="brand"><h1>SVGed</h1><span class="chip" id="docChip">800 × 600</span></div>
+    <div class="brand"><h1 aria-label="SVGed"><b>S</b><b>V</b><b>G</b><b>e</b><b>d</b></h1><span class="chip" id="docChip">800 × 600</span></div>
     <div class="group">
       <button class="btn" id="newBtn" title="Clear the canvas (undoable)">New</button>
       <button class="btn" id="openBtn" title="Open an .svg file (or drag one onto the canvas)">Open</button>
