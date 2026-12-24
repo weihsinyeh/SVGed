@@ -153,6 +153,8 @@ textarea.txt{height:auto;min-height:64px;padding:6px 8px;resize:vertical}
 kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;white-space:nowrap}
 .keys kbd{justify-self:start}
 .muted{color:var(--muted);font-size:13px}
+.fnote{font-size:12px;color:var(--muted);margin-top:-4px}
+.sec h3 .cnt{font-weight:400;letter-spacing:0}
 
 .layers{list-style:none;margin:0;padding:6px}
 .layer{width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
@@ -261,7 +263,7 @@ const $=s=>document.querySelector(s);
 const stage=$('#stage'),content=$('#content'),overlay=$('#overlay'),wrap=$('#wrap');
 const paper=$('#paper'),gridRect=$('#gridRect'),gridPath=$('#__edGridPath');
 const panelBody=$('#panelBody'),codeArea=$('#code'),codeStatus=$('#codeStatus'),layerList=$('#layerList');
-const STORE='svg-pad-v1',GRID=10,FONT='IBM Plex Sans, Noto Sans TC, sans-serif';
+const STORE='svg-pad-v1',GRID=10,FONT="'Linux Biolinum O', 'Linux Biolinum', Noto Sans TC, sans-serif";
 const NONVISUAL=['defs','style','title','desc','metadata','script','lineargradient','radialgradient','clippath','mask','pattern','filter','symbol'];
 const doc={w:800,h:600},view={x:0,y:0,z:1},opts={snap:true,grid:true};
 const style={fill:'#F2A541',stroke:'#293241',sw:2};
@@ -619,6 +621,29 @@ function copyPaint(els,from,to){let n=0;
   return n;}
 function applyPaint(p,v){if(p==='fill'&&v==='none')strokeFromFill(selection);for(const el of selection){const tg=tagOf(el)==='g'?[el,...[...el.querySelectorAll('*')].filter(x=>SHAPES.includes(tagOf(x))&&!x.closest('defs,clipPath,mask,pattern,symbol'))]:[el];tg.forEach(x=>setP(x,p,v));}drawOverlay();}
 
+/* ---------- fonts ---------- */
+const GENERIC=['serif','sans-serif','monospace','cursive','fantasy','system-ui','ui-serif','ui-sans-serif','ui-monospace','ui-rounded','math','emoji','fangsong'];
+/* Every <text> in the selection, including text inside groups such as an imported SVG. */
+const selTexts=()=>selection.flatMap(e=>tagOf(e)==='text'?[e]:[...e.querySelectorAll('text')]).filter(x=>!x.closest('defs,clipPath,mask,pattern,symbol,marker'));
+const fontOf=x=>getP(x,'font-family')||getComputedStyle(x).fontFamily;
+const unq=s=>s.trim().replace(/^(['"])(.*)\1$/,'$2');
+const normFam=f=>(f||'').split(',').map(s=>unq(s).toLowerCase()).filter(Boolean).join(',');
+const firstFamily=v=>unq(v.split(',')[0]||'');
+/* Quote family names that need it, so "Linux Biolinum O" typed without quotes is still valid CSS. */
+const quoteFam=v=>v.split(',').map(s=>s.trim()).filter(Boolean).map(s=>/^['"]/.test(s)||GENERIC.includes(s.toLowerCase())||/^[A-Za-z][\w-]*$/.test(s)?s:`'${s.replace(/['"]/g,'')}'`).join(', ');
+/* A font counts as installed if text set in it measures differently from both fallback fonts. */
+function fontInstalled(f){if(GENERIC.includes(f.toLowerCase()))return true;const s='mmmmmmmmmmlli WQ@# 0123',w=x=>{c2.font=`40px ${x}`;return c2.measureText(s).width;};
+  return['monospace','serif'].some(b=>Math.abs(w(`'${f.replace(/'/g,'')}', ${b}`)-w(b))>.01);}
+/* The list under the Font box: the default font, fonts already used in this drawing, and a few common ones. */
+function fontChoices(){const seen=new Set(),out=[];
+  const add=f=>{const k=normFam(f);if(f&&!seen.has(k)){seen.add(k);out.push(f.split(',').map(unq).join(', '));}};
+  add(FONT);content.querySelectorAll('text,tspan').forEach(x=>{const f=getP(x,'font-family');if(f)add(f);});
+  /* suggestions are only offered when this computer has them */
+  ['Linux Biolinum O','Linux Libertine O','IBM Plex Sans','Noto Sans TC','Helvetica','Arial','Times New Roman','Georgia'].filter(fontInstalled).forEach(add);
+  ['serif','sans-serif','monospace'].forEach(add);return out;}
+/* Set the font on each text. Fonts set on its tspans are removed so the whole text changes. */
+function setFont(texts,v){for(const x of texts){setP(x,'font-family',v);x.querySelectorAll('tspan').forEach(s=>{if(getP(s,'font-family'))setP(s,'font-family',null);});}}
+
 /* ---------- panel ---------- */
 const NAMES={rect:'Rectangle',ellipse:'Ellipse',circle:'Circle',line:'Line',path:'Path',polygon:'Polygon',polyline:'Polyline',g:'Group',text:'Text',image:'Image',use:'Use',defs:'Definitions',style:'Stylesheet'};
 function label(el){const t=tagOf(el);if(el.id)return el.id;if(t==='text'){const s=el.textContent.trim();if(s)return s.slice(0,28);}
@@ -704,8 +729,12 @@ function renderPanel(){
     <label class="fld"><span>W</span><input id="gW" type="number" step="any" min="0"></label><label class="fld"><span>H</span><input id="gH" type="number" step="any" min="0"></label></div>
     <div class="rotrow"><label class="fld" title="Rotation in degrees, clockwise. Type a value and press Enter"><span>Angle</span><input id="gR" type="number" step="any" placeholder="Mixed" aria-label="Rotation in degrees"><span>°</span></label>
       <button class="mini" id="rCcw" title="Rotate 90° counterclockwise">↺ 90°</button><button class="mini" id="rCw" title="Rotate 90° clockwise">↻ 90°</button></div></section>`;
-  if(one&&t==='text'&&!one.children.length)h+=`<section class="sec"><h3>Text</h3><textarea class="txt" id="pText" rows="2">${esc(one.textContent)}</textarea>
-    <label class="fld"><span>Size</span><input id="pFs" type="number" min="1" step="1" value="${esc(getP(one,'font-size')||'16')}"></label></section>`;
+  const texts=selTexts(),simple=one&&t==='text'&&!one.children.length;
+  if(texts.length){const fams=texts.map(fontOf),mixedF=fams.some(f=>normFam(f)!==normFam(fams[0]));
+    h+=`<section class="sec"><h3>Text${texts.length>1?` <span class="cnt">(${texts.length})</span>`:''}</h3>${simple?`<textarea class="txt" id="pText" rows="2">${esc(one.textContent)}</textarea>`:''}
+    <label class="fld" title="Font for the selected text. Pick one from the list or type any font installed on this computer"><span>Font</span><input id="pFont" list="fontList" value="${mixedF?'':esc(fams[0].split(',').map(unq).join(', '))}" placeholder="Mixed" spellcheck="false" autocomplete="off" aria-label="Font"></label>
+    <datalist id="fontList">${fontChoices().map(f=>`<option value="${esc(f)}"></option>`).join('')}</datalist><div class="fnote" id="pFontNote" hidden></div>
+    ${simple?`<label class="fld"><span>Size</span><input id="pFs" type="number" min="1" step="1" value="${esc(getP(one,'font-size')||'16')}"></label>`:''}</section>`;}
   h+=`<section class="sec"><h3>Arrange</h3><div class="btns">
     <button class="mini" id="aFront">Bring to front</button><button class="mini" id="aUp">Forward</button><button class="mini" id="aDown">Backward</button><button class="mini" id="aBack">Send to back</button></div>
     <div class="btns">${one&&!nodeEdit&&(t==='path'||CONVERTIBLE.includes(t))?'<button class="mini" id="aNodes">Edit nodes</button>':''}${one&&CONVERTIBLE.includes(t)?'<button class="mini" id="aToPath">Convert to path</button>':''}${selection.some(isScaled)?'<button class="mini" id="aResetStroke" title="Remove the scale from these shapes so their strokes show at their stroke-width value. Size and position stay the same">Reset stroke scale</button>':''}<button class="mini" id="aDup">Duplicate</button>${selection.length>1?'<button class="mini" id="aGroup">Group</button>':''}
@@ -739,6 +768,12 @@ function renderPanel(){
   $('#rCcw').addEventListener('click',()=>rotateSel(-90));$('#rCw').addEventListener('click',()=>rotateSel(90));
   const pt=$('#pText');if(pt){pt.addEventListener('input',()=>{one.textContent=pt.value;drawOverlay();renderLayers();});pt.addEventListener('change',commit);
     const fs=$('#pFs');fs.addEventListener('input',()=>{if(+fs.value>0){one.setAttribute('font-size',fs.value);drawOverlay();}});fs.addEventListener('change',commit);}
+  const pf=$('#pFont');if(pf){const note=$('#pFontNote');
+    const showNote=v=>{const f=v&&firstFamily(v),miss=f&&!fontInstalled(f);note.hidden=!miss;if(miss)note.textContent=`“${f}” isn’t installed on this computer, so the text shows in a fallback font`;};
+    showNote(pf.value);
+    pf.addEventListener('input',()=>{const v=pf.value.trim();if(!v)return;setFont(texts,quoteFam(v));showNote(v);drawOverlay();});
+    pf.addEventListener('change',()=>{const v=pf.value.trim();if(!v){renderPanel();return;}setFont(texts,quoteFam(v));commit();renderPanel();});
+    pf.addEventListener('keydown',e=>{if(e.key==='Enter')pf.blur();});}
   const on=(id,fn)=>{const b=$('#'+id);if(b)b.addEventListener('click',fn);};
   on('aFront',()=>arrange('front'));on('aUp',()=>arrange('up'));on('aDown',()=>arrange('down'));on('aBack',()=>arrange('back'));
   on('aNodes',()=>enterNode(one));on('aToPath',()=>{const p=toPath(one);setSel([p]);commit();renderPanel();toast('Converted to path');});

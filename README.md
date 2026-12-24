@@ -20,6 +20,8 @@ Fonts load from Google Fonts. Offline, the editor still works and uses system fo
 
 **Drawing**
 - Rectangle, ellipse, line, freehand pencil, and text tools
+- New text uses the **Linux Biolinum O** font. It isn't embedded in the SVG, so the font must be installed on the computer that shows the file; otherwise the text falls back to Noto Sans TC or another sans-serif font
+- Change the font of the selected text in the **Font** box under **Text**. Pick from the list (the default font, fonts already in the drawing, and common fonts installed on this computer) or type any font name; names with spaces are quoted for you. It works on several texts at once and on text inside groups, and removes fonts set on parts of a text (`<tspan>`) so the whole text changes. A note appears when the font isn't installed on this computer
 - Hold Shift for squares, circles, and lines locked to 45°
 - Optional 10 px grid snapping
 
