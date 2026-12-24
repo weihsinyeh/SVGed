@@ -1003,7 +1003,7 @@ function finishPencil(d){if(d.pts.length<2){d.el.remove();return;}
   const pts=rdp(d.pts,1.2/view.z),f=p=>`${Math.round(p.x*10)/10} ${Math.round(p.y*10)/10}`;
   let s=`M${f(pts[0])}`;if(pts.length<3)s+=` L${f(pts[pts.length-1])}`;
   else{for(let i=1;i<pts.length-1;i++)s+=` Q${f(pts[i])} ${f({x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2})}`;s+=` L${f(pts[pts.length-1])}`;}
-  d.el.setAttribute('d',s);setTool('select');setSel([d.el]);commit();}
+  d.el.setAttribute('d',s);commit();}  /* stay on the pencil so the next stroke can start right away */
 
 /* ---------- pointer ---------- */
 stage.addEventListener('pointerdown',e=>{if(drag)return;const p=toDoc(e);
