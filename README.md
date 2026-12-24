@@ -31,6 +31,9 @@ Fonts load from Google Fonts. Offline, the editor still works and uses system fo
 **Editing**
 - Select, move, and resize. Shift-click adds to the selection, and dragging on empty space selects everything inside the box
 - Group and ungroup, duplicate, delete, and change stacking order
+- Rotate by dragging the round handle above the selection box. Hold Shift to snap to 15° steps. Several shapes rotate together around the center of the selection
+- Type an exact angle (degrees, clockwise) in the **Angle** box, or use the ↺ 90° / ↻ 90° buttons. Rotation is saved as `transform="rotate(θ cx cy)"`
+- A rotated shape keeps its own selection box: the handles turn with it, resizing stretches it along its own sides, and W / H show its own width and height
 - Resizing keeps stroke widths. The new size is written into the shape's own coordinates (including path data and every shape inside a group) instead of a scale transform
 - **Reset stroke scale** removes the scale transform from the selected shapes (for example, ones resized by an older version) without changing their size or position, so their strokes show at their `stroke-width` value again
 - Set fill, stroke, stroke width, and opacity with a color picker, preset swatches, or any CSS color value
@@ -101,7 +104,7 @@ VS Code's built-in preview (Simple Browser / Live Preview) usually blocks both t
 - **Arcs (`A` commands) have no handles.** You can move their end points, or use **Make curve** to turn the arc into a Bézier curve you can bend.
 - **CSS-styled files.** Files exported from Illustrator, Inkscape, or Figma often set colors with `<style>` classes. When a class would override a color you pick, the editor writes it as an inline `style="fill:…"` so the change shows up.
 - **Styles in imported files are not scoped.** Class names are renamed when they clash, but a rule such as `rect { fill: red }` or `* { … }` in one imported file still applies to the whole drawing.
-- **Some resizes still use a transform.** Text, `<use>`, shapes with a rotated or skewed transform, and anything that uses a clip path, mask, filter, pattern, or `userSpaceOnUse` gradient are scaled with a transform, and their stroke widths are divided by the scale to compensate. Stretching one of these in only one direction still makes its horizontal and vertical strokes differ in thickness.
+- **Some resizes still use a transform.** Text, `<use>`, shapes with a skewed transform, and anything that uses a clip path, mask, filter, pattern, or `userSpaceOnUse` gradient are scaled with a transform, and their stroke widths are divided by the scale to compensate. Stretching one of these in only one direction still makes its horizontal and vertical strokes differ in thickness.
 - **Arcs become curves when stretched.** Stretching a path in only one direction turns rotated arcs (`A` commands) into Bézier curves of the same shape.
 - **Imported files are cleaned.** `<script>`, `<foreignObject>`, and `on…` event attributes are removed when you open or paste an SVG.
 - **Exported files** use `width`, `height`, and `viewBox="0 0 W H"` from the document size, which you can set in the right panel when nothing is selected.

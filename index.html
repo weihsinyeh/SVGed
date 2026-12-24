@@ -81,6 +81,7 @@ button,input,textarea{font:inherit;color:inherit}
 #overlay .ov-item{fill:none;stroke:var(--sel);opacity:.6;pointer-events:none}
 #overlay .ov-hover{fill:none;stroke:var(--sel);opacity:.5;pointer-events:none}
 #overlay .ov-handle{fill:var(--paper);stroke:var(--sel)}
+#overlay .ov-rot{cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='M18.5 12a6.5 6.5 0 1 1-2-4.7M17 3.5v4h-4' stroke='white' stroke-width='4'/><path d='M18.5 12a6.5 6.5 0 1 1-2-4.7M17 3.5v4h-4' stroke='black' stroke-width='1.6'/></svg>") 12 12,crosshair}
 #overlay .ov-marquee{fill:var(--sel-fill);stroke:var(--sel);pointer-events:none}
 .status{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;font-size:12px;color:var(--muted)}
 .status span{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -130,6 +131,7 @@ input[type="color"]{width:32px;height:32px;padding:2px;border:1px solid var(--li
 .pct{display:flex;align-items:center;gap:3px;width:72px}
 .pct .txt{height:28px;padding:0 4px;text-align:right;font-family:var(--font-mono);font-size:12px}
 .pct span{font-size:12px;color:var(--muted)}
+.rotrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-top:8px}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 textarea.txt{height:auto;min-height:64px;padding:6px 8px;resize:vertical}
 .attrs{display:flex;flex-direction:column;gap:4px}
@@ -279,7 +281,13 @@ function localM(el){let m=new DOMMatrix();const t=el.transform&&el.transform.bas
   for(let i=0;i<t.numberOfItems;i++){const k=t.getItem(i).matrix;m=m.multiply(new DOMMatrix([k.a,k.b,k.c,k.d,k.e,k.f]));}return m;}
 function setM(el,m){const f=n=>Math.round(n*10000)/10000,z=n=>Math.abs(n)<1e-9;
   if(z(m.a-1)&&z(m.b)&&z(m.c)&&z(m.d-1)){if(z(m.e)&&z(m.f))el.removeAttribute('transform');else el.setAttribute('transform',`translate(${r2(m.e)} ${r2(m.f)})`);}
-  else el.setAttribute('transform',`matrix(${[m.a,m.b,m.c,m.d].map(f).join(' ')} ${r2(m.e)} ${r2(m.f)})`);}
+  else el.setAttribute('transform',rotateForm(m)||`matrix(${[m.a,m.b,m.c,m.d].map(f).join(' ')} ${r2(m.e)} ${r2(m.f)})`);}
+/* A pure rotation (plus any translation) is written as rotate(θ cx cy), which is easier to read than matrix(). */
+function rotateForm(m){const ok=(a,b)=>Math.abs(a-b)<1e-6;if(!ok(m.a,m.d)||!ok(m.b,-m.c)||!ok(m.a*m.a+m.b*m.b,1))return null;
+  const det=(1-m.a)*(1-m.d)-m.b*m.c;if(det<1e-6)return null;
+  const th=Math.round(Math.atan2(m.b,m.a)*180/Math.PI*1e4)/1e4,cx=r2(((1-m.d)*m.e+m.c*m.f)/det),cy=r2((m.b*m.e+(1-m.a)*m.f)/det);
+  const k=new DOMMatrix().translate(cx,cy).rotate(th).translate(-cx,-cy);if(Math.abs(k.e-m.e)>.01||Math.abs(k.f-m.f)>.01)return null;
+  return`rotate(${th} ${cx} ${cy})`;}
 function bbox(el){let b;try{b=el.getBBox();}catch(e){return null;}if(!b)return null;const m=localM(el);
   const pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>m.transformPoint(new DOMPoint(x,y)));
   const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};}
@@ -368,6 +376,24 @@ function computeN(U,h,p,keep){let l=U.x,t=U.y,rr=U.x+U.w,b=U.y+U.h;
     return{x:h.includes('w')?ax-w:ax,y:h.includes('n')?ay-hh:ay,w,h:hh};}
   if(h.includes('w'))l=p.x;if(h.includes('e'))rr=p.x;if(h.includes('n'))t=p.y;if(h.includes('s'))b=p.y;
   return{x:Math.min(l,rr),y:Math.min(t,b),w:U.w?Math.max(1,Math.abs(rr-l)):0,h:U.h?Math.max(1,Math.abs(b-t)):0};}
+/* ---------- rotation ---------- */
+const DEG=180/Math.PI;
+const normA=a=>{a=((a+180)%360+360)%360-180;return Math.abs(a+180)<1e-9?180:a;};
+const angleOf=el=>{const m=localM(el);return Math.abs(m.b)<1e-9&&m.a>0?0:normA(Math.atan2(m.b,m.a)*DEG);};
+/* A rotated element's box measured along its own (rotated) axes, so the selection box and handles turn with the shape. */
+function frameOf(el){const th=angleOf(el);if(Math.abs(th)<1e-6)return null;let b;try{b=el.getBBox();}catch(_){return null;}
+  const F=new DOMMatrix().rotate(th);return{th,F,O:boxOf(b,F.inverse().multiply(localM(el)))};}
+/* True if the element's own transform scales it (a rotate or translate alone doesn't). */
+const isScaled=el=>{if(!hasT(el))return false;const m=localM(el);return Math.abs(Math.hypot(m.a,m.b)-1)>1e-6||Math.abs(Math.hypot(m.c,m.d)-1)>1e-6;};
+const boxCenter=b=>({x:b.x+b.w/2,y:b.y+b.h/2});
+function rotateEl(el,deg,c){if(!deg)return;setM(el,new DOMMatrix().translate(c.x,c.y).rotate(deg).translate(-c.x,-c.y).multiply(localM(el)));}
+/* Rotate the whole selection around its center (90° buttons). */
+function rotateSel(deg){const u=union(selection);if(!u)return;const c=boxCenter(u);selection.forEach(el=>rotateEl(el,deg,c));commit();}
+/* Set each selected element to an absolute angle, turning it around its own center. */
+function setAngle(a){for(const el of selection){const b=bbox(el);if(b)rotateEl(el,normA(a-angleOf(el)),boxCenter(b));}commit();}
+/* Resize cursor that matches the handle's direction after rotation. */
+const HDIR={e:0,se:45,s:90,sw:135,w:180,nw:225,n:270,ne:315};
+const rotCursor=(h,th)=>['ew-resize','nwse-resize','ns-resize','nesw-resize'][((Math.round((HDIR[h]+th)/45)%4)+4)%4];
 
 /* ---------- path nodes ---------- */
 let nodeEdit=null; // {el, segs, sel}
@@ -510,11 +536,21 @@ function drawOverlay(){overlay.replaceChildren();const sw=1/view.z,hs=8/view.z;i
   if(hoverEl&&!selection.includes(hoverEl)&&!drag){const b=tool==='paint'?docBox(hoverEl):bbox(hoverEl);if(b)box(b,'ov-hover');}
   if(selection.length>1)selection.forEach(el=>{const b=bbox(el);if(b)box(b,'ov-item');});
   const one=selection.length===1?selection[0]:null;
-  if(one&&tagOf(one)==='line'&&!hasT(one)){
-    [['p1','x1','y1'],['p2','x2','y2']].forEach(([h,a,b])=>{const c=mk('circle',{cx:num(one,a),cy:num(one,b),r:hs/1.6,class:'ov-handle','data-h':h,'stroke-width':sw});c.style.cursor='move';overlay.append(c);});
-  }else if(selection.length){const u=union(selection);if(u){box(u,'ov-box');
-    if(!(drag&&drag.type==='move'))for(const[h,fx,fy]of HANDLES){if((u.w===0&&fx!==.5)||(u.h===0&&fy!==.5))continue;
-      const r=mk('rect',{x:u.x+u.w*fx-hs/2,y:u.y+u.h*fy-hs/2,width:hs,height:hs,class:'ov-handle','data-h':h,'stroke-width':sw});r.style.cursor=CURS[h];overlay.append(r);}}}
+  if(one&&tagOf(one)==='line'){const M=localM(one);
+    [['p1','x1','y1'],['p2','x2','y2']].forEach(([h,a,b])=>{const q=M.transformPoint(new DOMPoint(num(one,a),num(one,b)));
+      const c=mk('circle',{cx:q.x,cy:q.y,r:hs/1.6,class:'ov-handle','data-h':h,'stroke-width':sw});c.style.cursor='move';overlay.append(c);});
+  }else if(selection.length){
+    /* One rotated shape: draw its own box turned by its angle. Several shapes: the box around all of them
+       (turned by the drag angle while rotating them). */
+    const rot=drag&&drag.type==='rotate',f=one&&frameOf(one);let u,tr='',th=0;
+    if(f){u=f.O;th=f.th;tr=`rotate(${th})`;}else if(rot&&!one&&drag.U){u=drag.U;tr=`rotate(${drag.delta} ${drag.c.x} ${drag.c.y})`;}else u=union(selection);
+    if(u){overlay.append(mk('rect',{x:u.x,y:u.y,width:u.w,height:u.h,class:'ov-box','stroke-width':sw,transform:tr}));
+    if(!(drag&&drag.type==='move')){
+      if(!rot)for(const[h,fx,fy]of HANDLES){if((u.w===0&&fx!==.5)||(u.h===0&&fy!==.5))continue;
+        const r=mk('rect',{x:u.x+u.w*fx-hs/2,y:u.y+u.h*fy-hs/2,width:hs,height:hs,class:'ov-handle','data-h':h,'stroke-width':sw,transform:tr});r.style.cursor=rotCursor(h,th);overlay.append(r);}
+      const cx=u.x+u.w/2,ky=u.y-24/view.z;
+      overlay.append(mk('line',{x1:cx,y1:u.y,x2:cx,y2:ky,class:'ov-box','stroke-width':sw,transform:tr}));
+      overlay.append(mk('circle',{cx,cy:ky,r:hs/1.5,class:'ov-handle ov-rot','data-h':'rot','stroke-width':sw,transform:tr}));}}}
   if(drag&&drag.type==='marquee'&&drag.rect)overlay.append(mk('rect',{...drag.rect,class:'ov-marquee','stroke-width':sw}));
   updateGeom();}
 
@@ -608,7 +644,7 @@ function renderPanel(){
       <label class="chk"><input id="optGrid" type="checkbox" ${opts.grid?'checked':''}> Show grid</label>
       <div class="btns"><button class="mini" id="fitPage" title="Resize the page to the drawing and move the drawing to the top-left corner">Fit page to drawing</button><button class="mini" id="selAll">Select all</button><button class="mini" id="loadSample">Load sample</button></div></section>
       <section class="sec"><h3>How to use</h3><ul class="tips">
-        <li>Pick a tool on the left and drag on the white page to draw.</li><li>Click a shape to drag it, pull the corner handles to resize, and change colors and numbers on the right.</li><li>Double-click a path or shape to edit its nodes and curves.</li>
+        <li>Pick a tool on the left and drag on the white page to draw.</li><li>Click a shape to drag it, pull the corner handles to resize, drag the round handle above the box to rotate (Shift: 15° steps), and change colors and numbers on the right.</li><li>Double-click a path or shape to edit its nodes and curves.</li>
         <li>Edit the SVG source in the Code tab; the canvas updates as you type.</li><li>Drag an .svg file onto the canvas to open it, or paste SVG code with Ctrl+V.</li><li>Use Import, or drop several files at once, to add more SVGs to this drawing. Each one becomes its own group.</li></ul></section>
       <section class="sec"><h3>Shortcuts</h3><div class="keys">
         <kbd>V R E L P T B</kbd><span>Select / Rectangle / Ellipse / Line / Pencil / Text / Paint bucket</span><kbd>Space + drag</kbd><span>Pan</span>
@@ -639,12 +675,14 @@ function renderPanel(){
     ${mixed||inner?`<div class="btns"><button class="mini" id="pOpU" title="Give every selected shape the same opacity and remove the opacity, fill-opacity and stroke-opacity inside them, so they all look equally see-through">Make opacity uniform</button></div>`:''}</section>
     <section class="sec"><h3>Position &amp; size</h3><div class="grid2">
     <label class="fld"><span>X</span><input id="gX" type="number" step="any"></label><label class="fld"><span>Y</span><input id="gY" type="number" step="any"></label>
-    <label class="fld"><span>W</span><input id="gW" type="number" step="any" min="0"></label><label class="fld"><span>H</span><input id="gH" type="number" step="any" min="0"></label></div></section>`;
+    <label class="fld"><span>W</span><input id="gW" type="number" step="any" min="0"></label><label class="fld"><span>H</span><input id="gH" type="number" step="any" min="0"></label></div>
+    <div class="rotrow"><label class="fld" title="Rotation in degrees, clockwise. Type a value and press Enter"><span>Angle</span><input id="gR" type="number" step="any" placeholder="Mixed" aria-label="Rotation in degrees"><span>°</span></label>
+      <button class="mini" id="rCcw" title="Rotate 90° counterclockwise">↺ 90°</button><button class="mini" id="rCw" title="Rotate 90° clockwise">↻ 90°</button></div></section>`;
   if(one&&t==='text'&&!one.children.length)h+=`<section class="sec"><h3>Text</h3><textarea class="txt" id="pText" rows="2">${esc(one.textContent)}</textarea>
     <label class="fld"><span>Size</span><input id="pFs" type="number" min="1" step="1" value="${esc(getP(one,'font-size')||'16')}"></label></section>`;
   h+=`<section class="sec"><h3>Arrange</h3><div class="btns">
     <button class="mini" id="aFront">Bring to front</button><button class="mini" id="aUp">Forward</button><button class="mini" id="aDown">Backward</button><button class="mini" id="aBack">Send to back</button></div>
-    <div class="btns">${one&&!nodeEdit&&(t==='path'||CONVERTIBLE.includes(t))?'<button class="mini" id="aNodes">Edit nodes</button>':''}${one&&CONVERTIBLE.includes(t)?'<button class="mini" id="aToPath">Convert to path</button>':''}${selection.some(hasT)?'<button class="mini" id="aResetStroke" title="Remove the scale from these shapes so their strokes show at their stroke-width value. Size and position stay the same">Reset stroke scale</button>':''}<button class="mini" id="aDup">Duplicate</button>${selection.length>1?'<button class="mini" id="aGroup">Group</button>':''}
+    <div class="btns">${one&&!nodeEdit&&(t==='path'||CONVERTIBLE.includes(t))?'<button class="mini" id="aNodes">Edit nodes</button>':''}${one&&CONVERTIBLE.includes(t)?'<button class="mini" id="aToPath">Convert to path</button>':''}${selection.some(isScaled)?'<button class="mini" id="aResetStroke" title="Remove the scale from these shapes so their strokes show at their stroke-width value. Size and position stay the same">Reset stroke scale</button>':''}<button class="mini" id="aDup">Duplicate</button>${selection.length>1?'<button class="mini" id="aGroup">Group</button>':''}
     ${selection.some(e=>tagOf(e)==='g')?'<button class="mini" id="aUngroup">Ungroup</button>':''}<button class="mini danger" id="aDel">Delete</button></div></section>`;
   if(one){h+=`<section class="sec"><h3>All attributes</h3><div class="attrs">${[...one.attributes].map(a=>`<div class="attr"><label for="attr-${esc(a.name)}" title="${esc(a.name)}">${esc(a.name)}</label>
       <input class="txt mono" id="attr-${esc(a.name)}" data-attr="${esc(a.name)}" value="${esc(a.value)}" spellcheck="false"><button class="x" data-del="${esc(a.name)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('')||'<span class="muted">No attributes</span>'}</div>
@@ -667,6 +705,9 @@ function renderPanel(){
     toast(`${selection.length} shape${selection.length>1?'s':''} now at ${Math.round(v*100)}% opacity. Press Ctrl+Z to undo`);});
   po.addEventListener('change',commit);
   ['gX','gY','gW','gH'].forEach(id=>$('#'+id).addEventListener('change',applyGeom));
+  const gr=$('#gR');gr.addEventListener('change',()=>{const v=parseFloat(gr.value);if(isNaN(v)){updateGeom();return;}setAngle(v);});
+  gr.addEventListener('keydown',e=>{if(e.key==='Enter')gr.blur();});
+  $('#rCcw').addEventListener('click',()=>rotateSel(-90));$('#rCw').addEventListener('click',()=>rotateSel(90));
   const pt=$('#pText');if(pt){pt.addEventListener('input',()=>{one.textContent=pt.value;drawOverlay();renderLayers();});pt.addEventListener('change',commit);
     const fs=$('#pFs');fs.addEventListener('input',()=>{if(+fs.value>0){one.setAttribute('font-size',fs.value);drawOverlay();}});fs.addEventListener('change',commit);}
   const on=(id,fn)=>{const b=$('#'+id);if(b)b.addEventListener('click',fn);};
@@ -683,9 +724,19 @@ function renderPanel(){
   updateGeom();
 }
 function updateGeom(){const ids=['gX','gY','gW','gH'].map(i=>document.getElementById(i));if(!ids[0]||!selection.length)return;
-  const u=union(selection);if(!u)return;[u.x,u.y,u.w,u.h].forEach((v,i)=>{if(document.activeElement!==ids[i])ids[i].value=r2(v);});}
+  const u=union(selection);if(!u)return;
+  /* A single rotated shape shows its own width and height, not the size of the box around it. */
+  const f=selection.length===1&&frameOf(selection[0]),wh=f?[f.O.w,f.O.h]:[u.w,u.h];
+  [u.x,u.y,...wh].forEach((v,i)=>{if(document.activeElement!==ids[i])ids[i].value=r2(v);});
+  const gr=document.getElementById('gR');if(gr&&document.activeElement!==gr){const a=selection.map(angleOf);
+    gr.value=a.some(x=>Math.abs(normA(x-a[0]))>.01)?'':r2(a[0]);}}
 function applyGeom(){const u=union(selection);if(!u)return;const v=['gX','gY','gW','gH'].map(i=>parseFloat($('#'+i).value));if(v.some(isNaN))return;
   const N={x:v[0],y:v[1],w:Math.max(0,v[2]),h:Math.max(0,v[3])};
+  const f=selection.length===1&&frameOf(selection[0]);
+  if(f){const O=f.O;/* rotated shape: W/H resize along its own axes, keeping its top-left corner (before rotation) in place */
+    if(Math.abs(N.w-O.w)<.01&&Math.abs(N.h-O.h)<.01)moveEl(selection[0],N.x-u.x,N.y-u.y);
+    else applyMatrix(selection[0],f.F.multiply(new DOMMatrix().translate(O.x,O.y).scale(O.w?N.w/O.w:1,O.h?N.h/O.h:1).translate(-O.x,-O.y)).multiply(f.F.inverse()));
+    commit();return;}
   if(Math.abs(N.w-u.w)<.01&&Math.abs(N.h-u.h)<.01)selection.forEach(el=>moveEl(el,N.x-u.x,N.y-u.y));
   else resizeAll(selection.map(el=>({el,B:bbox(el)})),u,N);commit();}
 
@@ -812,7 +863,9 @@ stage.addEventListener('pointerdown',e=>{if(drag)return;const p=toDoc(e);
   if(e.button!==0)return;stage.setPointerCapture(e.pointerId);hoverEl=null;
   if(tool==='select'){if(nodeEdit&&nodePointerDown(e,p))return;const h=e.target.getAttribute&&e.target.getAttribute('data-h');
     if(h==='p1'||h==='p2'){drag={type:'endpoint',h,el:selection[0],moved:false};return;}
-    if(h){drag={type:'resize',h,U:union(selection),items:selection.map(el=>({el,saved:saveTree(el),B:bbox(el)})),moved:false};return;}
+    if(h==='rot'){const U=union(selection);if(!U)return;const c=boxCenter(U),one=selection.length===1;
+      drag={type:'rotate',c,U,a0:Math.atan2(p.y-c.y,p.x-c.x),th0:one?angleOf(selection[0]):0,delta:0,items:selection.map(el=>({el,saved:saveAttrs(el)})),moved:false};return;}
+    if(h){drag={type:'resize',h,U:union(selection),f:selection.length===1&&frameOf(selection[0]),items:selection.map(el=>({el,saved:saveTree(el),B:bbox(el)})),moved:false};return;}
     const el=topLevel(e.target);
     if(el){if(e.shiftKey){if(selection.includes(el)){setSel(selection.filter(x=>x!==el));return;}setSel([...selection,el]);}
       else if(!selection.includes(el))setSel([el]);
@@ -835,8 +888,16 @@ stage.addEventListener('pointermove',e=>{const p=toDoc(e);$('#coords').textConte
       if(opts.snap&&drag.U){if(dx)dx=snapV(drag.U.x+dx)-drag.U.x;if(dy)dy=snapV(drag.U.y+dy)-drag.U.y;}
       for(const it of drag.items){restoreAttrs(it.el,it.saved);moveEl(it.el,dx,dy);}drawOverlay();break;}
     case'resize':{if(!drag.U)return;drag.moved=true;const keep=e.shiftKey||(drag.items.length===1&&tagOf(drag.items[0].el)==='circle');
-      const N=computeN(drag.U,drag.h,snapP(p),keep);drag.items.forEach(it=>restoreTree(it.saved));resizeAll(drag.items,drag.U,N);drawOverlay();break;}
-    case'endpoint':{drag.moved=true;const el=drag.el,[a,b,oa,ob]=drag.h==='p1'?['x1','y1','x2','y2']:['x2','y2','x1','y1'];let q=snapP(p);
+      drag.items.forEach(it=>restoreTree(it.saved));
+      if(drag.f){/* rotated shape: resize along its own axes, then turn the scale back to the page */const{F,O}=drag.f,FI=F.inverse(),q=FI.transformPoint(new DOMPoint(p.x,p.y)),N=computeN(O,drag.h,q,keep);
+        const S=new DOMMatrix().translate(N.x,N.y).scale(O.w?N.w/O.w:1,O.h?N.h/O.h:1).translate(-O.x,-O.y);applyMatrix(drag.items[0].el,F.multiply(S).multiply(FI));}
+      else resizeAll(drag.items,drag.U,computeN(drag.U,drag.h,snapP(p),keep));drawOverlay();break;}
+    case'rotate':{let d=normA((Math.atan2(p.y-drag.c.y,p.x-drag.c.x)-drag.a0)*DEG);if(!drag.moved&&Math.abs(d)<.5)return;drag.moved=true;
+      if(e.shiftKey)d=normA(Math.round((drag.th0+d)/15)*15-drag.th0);drag.delta=d;
+      for(const it of drag.items){restoreAttrs(it.el,it.saved);rotateEl(it.el,d,drag.c);}
+      $('#coords').textContent=`${r2(normA(drag.th0+d))}°`;drawOverlay();break;}
+    case'endpoint':{drag.moved=true;const el=drag.el,M=localM(el),[a,b,oa,ob]=drag.h==='p1'?['x1','y1','x2','y2']:['x2','y2','x1','y1'];let q=snapP(p);
+      q=M.inverse().transformPoint(new DOMPoint(q.x,q.y));
       if(e.shiftKey){const ox=num(el,oa),oy=num(el,ob),an=Math.atan2(q.y-oy,q.x-ox),L=Math.hypot(q.x-ox,q.y-oy),s=Math.round(an/(Math.PI/4))*Math.PI/4;q={x:ox+L*Math.cos(s),y:oy+L*Math.sin(s)};}
       el.setAttribute(a,r2(q.x));el.setAttribute(b,r2(q.y));drawOverlay();break;}
     case'marquee':{const x=Math.min(p.x,drag.p0.x),y=Math.min(p.y,drag.p0.y),w=Math.abs(p.x-drag.p0.x),h=Math.abs(p.y-drag.p0.y);
@@ -857,7 +918,7 @@ stage.addEventListener('pointermove',e=>{const p=toDoc(e);$('#coords').textConte
       drag.el.setAttribute('d',drag.el.getAttribute('d')+` L${r2(p.x)} ${r2(p.y)}`);break;}
   }});
 function endDrag(e){if(!drag)return;const d=drag;drag=null;try{stage.releasePointerCapture(e.pointerId);}catch(_){}wrap.classList.remove('panning');
-  switch(d.type){case'move':case'resize':case'endpoint':case'node':case'cp':if(d.moved)commit();break;
+  switch(d.type){case'move':case'resize':case'rotate':case'endpoint':case'node':case'cp':if(d.moved)commit();break;
     case'marquee':setSel(selection);break;case'draw':finishDraw(d);break;case'pencil':finishPencil(d);break;}
   drawOverlay();}
 stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
