@@ -1,4 +1,4 @@
-# SVG Sketchpad
+# SVGed
 
 A small and simple SVG editor that runs in the browser. You can draw shapes, edit paths node by node, change colors and attributes, and edit the SVG source directly. The canvas and the code stay in sync, and files save straight back to disk.
 
