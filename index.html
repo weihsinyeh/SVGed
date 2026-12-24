@@ -149,6 +149,13 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
 .muted{color:var(--muted);font-size:13px}
 .fnote{font-size:12px;color:var(--muted);margin-top:-4px}
 .sec h3 .cnt{font-weight:400;letter-spacing:0}
+.brush-prev{width:100%;height:72px;background:var(--paper);border:2px solid var(--line)}
+.brush-size input[type="range"]{grid-column:2/4;width:100%;margin:0;accent-color:var(--accent)}
+.brush-size output{font-family:var(--font-mono);font-size:12px;min-width:44px;text-align:right}
+.brush-dots{display:flex;gap:6px;padding-left:58px}
+.brush-dots button{width:40px;height:40px;display:grid;place-items:center;border:2px solid var(--line);background:var(--surface);cursor:pointer}
+.brush-dots button.cur{outline:3px solid var(--accent);outline-offset:1px}
+.brush-dots i{display:block;border-radius:50%}
 
 .layers{list-style:none;margin:0;padding:6px}
 .layer{width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
@@ -347,6 +354,7 @@ const STORE='svg-pad-v1',GRID=10,FONT="'Linux Biolinum O', 'Linux Biolinum', Not
 const NONVISUAL=['defs','style','title','desc','metadata','script','lineargradient','radialgradient','clippath','mask','pattern','filter','symbol'];
 const doc={w:800,h:600},view={x:0,y:0,z:1},opts={snap:true,grid:true};
 const style={fill:'#F2A541',stroke:'#293241',sw:2};
+const brush={color:'#141414',w:6};  /* pencil color and size, separate from the shape defaults */
 let tool='select',selection=[],hoverEl=null,drag=null,spaceDown=false,lastCopied='',pasteN=0,codeErr=false;
 
 const r2=n=>Math.round(n*100)/100;
@@ -361,7 +369,7 @@ const isTyping=t=>t&&(t.tagName==='TEXTAREA'||t.isContentEditable||
   (t.tagName==='INPUT'&&!/^(range|checkbox|radio|color|button|submit|reset|file)$/.test(t.type)));
 /* Physical key for letters and digits, so shortcuts still work with a Zhuyin/Pinyin IME or a non-Latin layout */
 const keyOf=e=>{const c=e.code||'';if(/^Key[A-Z]$/.test(c))return c.slice(3).toLowerCase();if(/^Digit\d$/.test(c))return c.slice(5);
-  if(c==='Equal')return e.shiftKey?'+':'=';if(c==='Minus')return '-';if(c==='Space')return ' ';return (e.key||'').toLowerCase();};
+  if(c==='Equal')return e.shiftKey?'+':'=';if(c==='BracketLeft')return '[';if(c==='BracketRight')return ']';if(c==='Minus')return '-';if(c==='Space')return ' ';return (e.key||'').toLowerCase();};
 const hasT=el=>(el.getAttribute('transform')||'').trim()!=='';
 const saveAttrs=el=>Array.from(el.attributes,a=>[a.name,a.value]);
 function restoreAttrs(el,saved){while(el.attributes.length)el.removeAttribute(el.attributes[0].name);for(const[k,v]of saved)el.setAttribute(k,v);}
@@ -665,10 +673,10 @@ function setSel(arr){selection=[...new Set(arr)].filter(el=>el&&el.parentNode===
   if(nodeEdit&&!(selection.length===1&&selection[0]===nodeEdit.el)){nodeEdit=null;$('#hint').textContent=HINTS[tool];}renderPanel();renderLayers();drawOverlay();}
 function topLevel(t){while(t&&t.parentNode!==content){if(t===stage||t===document)return null;t=t.parentNode;}
   return t&&!NONVISUAL.includes(tagOf(t))?t:null;}
-function setTool(t){const was=tool;tool=t;if(t!=='select')nodeEdit=null;if(t==='paint'&&selection.length)setSel([]);wrap.dataset.tool=t;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));
-  hoverEl=null;$('#hint').textContent=HINTS[t];if(was==='paint'||t==='paint')renderPanel();drawOverlay();}
+function setTool(t){const was=tool;tool=t;if(t!=='select')nodeEdit=null;if((t==='paint'||t==='pencil')&&selection.length)setSel([]);wrap.dataset.tool=t;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));
+  hoverEl=null;$('#hint').textContent=HINTS[t];if([was,t].some(x=>x==='paint'||x==='pencil'))renderPanel();drawOverlay();}
 const HINTS={select:'Click a shape to edit it, drag on empty space to box-select, Shift-click to add',rect:'Drag to draw a rectangle, hold Shift for a square',ellipse:'Drag to draw an ellipse, hold Shift for a circle',
-  node:'Editing nodes: drag squares or round handles, double-click the outline to add a node, Esc when done',line:'Drag to draw a line, hold Shift to snap to 45°',pencil:'Press and drag to draw freehand',text:'Click to place text, then edit it in the panel on the right',hand:'Drag to pan, Ctrl + scroll to zoom',
+  node:'Editing nodes: drag squares or round handles, double-click the outline to add a node, Esc when done',line:'Drag to draw a line, hold Shift to snap to 45°',pencil:'Press and drag to draw freehand. [ and ] change the brush size',text:'Click to place text, then edit it in the panel on the right',hand:'Drag to pan, Ctrl + scroll to zoom',
   paint:'Click a shape to fill it with the current color. Shift-click: stroke. Alt-click: pick up its colors'};
 
 /* ---------- paint helpers ---------- */
@@ -770,8 +778,33 @@ function renderPaintPanel(){const palette=docPalette();
     tx.addEventListener('change',()=>{const v=tx.value.trim();if(v==='none'||toHex(v))setv(v==='none'?v:toHex(v));else{tx.value=style[p];toast('Not a color: '+v);}});
     $('#b'+key+'N').addEventListener('click',()=>setv('none'));
     sw.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setv(b.dataset.c);});}}
+const BRUSH_SIZES=[2,4,8,16,32];
+function renderBrushPanel(){const palette=docPalette();
+  panelBody.innerHTML=`<section class="sec"><h3>Brush</h3>
+    <svg class="brush-prev" viewBox="0 0 280 72" aria-hidden="true"><path id="brPrev" d="M16 46 C60 6 96 70 140 36 S220 10 264 40" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="paint"><span class="pl">Color</span><input type="color" id="brC" aria-label="Brush color">
+      <input class="txt mono" id="brT" spellcheck="false" aria-label="Brush color value"><span></span></div>
+    <div class="swatches" id="brSw">${palette.map(c=>`<button data-c="${c}" style="background:${c}" title="${c}" aria-label="Brush ${c}"></button>`).join('')}</div>
+    <div class="paint brush-size"><span class="pl">Size</span><input type="range" id="brW" min="1" max="60" step="1" aria-label="Brush size"><output id="brWo"></output></div>
+    <div class="brush-dots" id="brDots">${BRUSH_SIZES.map(w=>`<button data-w="${w}" title="${w} px" aria-label="Size ${w}"><i style="width:${Math.max(w,3)}px;height:${Math.max(w,3)}px"></i></button>`).join('')}</div></section>
+    <section class="sec"><h3>How to use</h3><ul class="tips"><li>Press and drag on the page to draw. The pencil stays on, so keep drawing.</li>
+    <li>Press <kbd>[</kbd> or <kbd>]</kbd> to make the brush smaller or bigger.</li><li>Press V or Esc to go back to Select and edit a stroke.</li></ul></section>`;
+  const c=$('#brC'),t=$('#brT'),w=$('#brW');
+  const show=()=>{c.value=toHex(brush.color)||'#000000';t.value=brush.color;w.value=brush.w;$('#brWo').textContent=brush.w+' px';
+    const pv=$('#brPrev');pv.setAttribute('stroke',brush.color);pv.setAttribute('stroke-width',Math.min(brush.w,40));
+    $('#brSw').querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('cur',b.dataset.c===(toHex(brush.color)||'')));
+    $('#brDots').querySelectorAll('[data-w]').forEach(b=>{b.classList.toggle('cur',+b.dataset.w===brush.w);b.querySelector('i').style.background=brush.color;});};
+  const setColor=v=>{brush.color=v;show();};
+  c.addEventListener('input',()=>setColor(c.value));
+  t.addEventListener('change',()=>{const x=toHex(t.value.trim());if(x)setColor(x);else{toast('Not a color: '+t.value);show();}});
+  $('#brSw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c);});
+  w.addEventListener('input',()=>{brush.w=+w.value;show();});
+  $('#brDots').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){brush.w=+b.dataset.w;show();}});
+  show();}
+function nudgeBrush(d){brush.w=clamp(brush.w+d,1,60);if(tool==='pencil'&&!selection.length)renderBrushPanel();toast('Brush size '+brush.w+' px');}
 function renderPanel(){
   if(tool==='paint'){renderPaintPanel();return;}
+  if(tool==='pencil'&&!selection.length){renderBrushPanel();return;}
   if(!selection.length){
     panelBody.innerHTML=`<section class="sec"><h3>Document</h3>
       <div class="grid2"><label class="fld"><span>W</span><input id="docW" type="number" min="1" step="any" value="${doc.w}"></label>
@@ -1024,7 +1057,7 @@ stage.addEventListener('pointerdown',e=>{if(drag)return;const p=toDoc(e);
   if(tool==='text'){const q=snapP(p),el=mk('text',{x:r2(q.x),y:r2(q.y),'font-size':32,'font-family':FONT,fill:style.stroke});
     el.textContent='Your text';content.append(el);setSel([el]);commit();
     setTimeout(()=>{showTab('props');const t=$('#pText');if(t){t.focus();t.select();}},0);return;}
-  if(tool==='pencil'){const el=mk('path',{d:`M${r2(p.x)} ${r2(p.y)}`,fill:'none',stroke:style.stroke,'stroke-width':Math.max(style.sw,2),'stroke-linecap':'round','stroke-linejoin':'round'});
+  if(tool==='pencil'){const el=mk('path',{d:`M${r2(p.x)} ${r2(p.y)}`,fill:'none',stroke:brush.color,'stroke-width':brush.w,'stroke-linecap':'round','stroke-linejoin':'round'});
     content.append(el);drag={type:'pencil',el,pts:[p]};return;}
   const sp=snapP(p),el=createShape(tool,sp);content.append(el);drag={type:'draw',el,p0:sp,tool};});
 stage.addEventListener('pointermove',e=>{const p=toDoc(e);$('#coords').textContent=`x ${Math.round(p.x)}  y ${Math.round(p.y)}`;
@@ -1099,6 +1132,7 @@ document.addEventListener('keydown',e=>{if(isTyping(e.target))return;const mod=e
   if(k==='escape'){setSel([]);if(tool!=='select')setTool('select');return;}
   if(k===' '){e.preventDefault();if(!spaceDown){spaceDown=true;wrap.classList.add('space');}return;}
   const map={v:'select',r:'rect',e:'ellipse',l:'line',p:'pencil',t:'text',h:'hand',b:'paint'};if(map[k]){setTool(map[k]);return;}
+  if(tool==='pencil'&&(k==='['||k===']')){nudgeBrush(k===']'?(brush.w>=10?4:1):(brush.w>10?-4:-1));return;}
   if(k==='f'){fit();return;}if(k==='='||k==='+')zoomAt(1.25,wrap.clientWidth/2,wrap.clientHeight/2);if(k==='-')zoomAt(.8,wrap.clientWidth/2,wrap.clientHeight/2);});
 document.addEventListener('keyup',e=>{if(keyOf(e)===' '){spaceDown=false;wrap.classList.remove('space');}});
 document.addEventListener('paste',e=>{if(isTyping(e.target))return;let txt=(e.clipboardData&&e.clipboardData.getData('text'))||'';
