@@ -25,7 +25,7 @@
   --paper:#FFFDF6; --grid:#EFE5D0; --shadow:rgba(20,20,20,.45);
   --ink:#141414; --cream:#FBF4E4; --cobalt:#1E3FAE; --red:#D7261E; --ochre:#F2B705;
   --green:#0B8F5A; --green-dark:#086B43; --violet:#7A2E8E; --violet-dark:#5E2070; --violet-weak:#EEDCF3;
-  --pink:#FF4FA3; --neon:#39FF14;
+  --pink:#FF4FA3; --neon:#39FF14; --orange:#FF7A1A;
   color-scheme:light;
 }
 html,body{height:100%}
@@ -180,7 +180,7 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
 /* ---------- Cubist skin: flat overlapping planes, off-axis blocks, heavy ink lines ---------- */
 :root{
   --font-display:"Archivo Black","IBM Plex Sans",sans-serif;
-  & body{background:var(--ochre) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='0,58 0,100 46,100' fill='%231E3FAE'/%3E%3Cpolygon points='72,0 100,0 100,34' fill='%23D7261E'/%3E%3Cpolygon points='100,62 100,100 64,100' fill='%230B8F5A'/%3E%3Cpolygon points='46,100 64,100 57,74' fill='%237A2E8E'/%3E%3Cpolygon points='34,0 50,0 22,100 6,100' fill='%23FF4FA3'/%3E%3Cpolygon points='0,0 22,0 0,26' fill='%2339FF14'/%3E%3C/svg%3E") center/100% 100% fixed no-repeat}
+  & body{background:var(--ochre) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='0,58 0,100 46,100' fill='%231E3FAE'/%3E%3Cpolygon points='72,0 100,0 100,34' fill='%23D7261E'/%3E%3Cpolygon points='100,62 100,100 64,100' fill='%230B8F5A'/%3E%3Cpolygon points='46,100 64,100 57,74' fill='%237A2E8E'/%3E%3Cpolygon points='34,0 50,0 22,100 6,100' fill='%23FF4FA3'/%3E%3Cpolygon points='0,0 22,0 0,26' fill='%2339FF14'/%3E%3Cpolygon points='54,0 72,0 56,16' fill='%23FF7A1A'/%3E%3C/svg%3E") center/100% 100% fixed no-repeat}
 
   /* asymmetric grid: the inspector rises into the header row, the tool rail and inspector overlap the canvas */
   & .app{grid-template-columns:56px minmax(0,1fr) 328px;column-gap:0;row-gap:14px;padding-block:14px 18px}
@@ -203,7 +203,7 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
   & .brand h1 b:nth-child(2){background:var(--pink);color:var(--ink);transform:translateY(4px)}
   & .brand h1 b:nth-child(3){background:var(--cobalt);color:var(--cream);transform:rotate(4deg)}
   & .brand h1 b:nth-child(4){background:var(--ink);color:var(--neon);transform:translateY(-3px)}
-  & .brand h1 b:nth-child(5){background:var(--cream);color:var(--red);transform:rotate(-3deg)}
+  & .brand h1 b:nth-child(5){background:var(--orange);color:var(--ink);transform:rotate(-3deg)}
   & .chip{color:var(--ink);font-weight:500}
 
   /* buttons */
@@ -214,6 +214,8 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
   & .btn.primary:active{transform:rotate(-2deg) translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
   & .btn.icon{background:var(--violet);color:var(--cream)}
   & .btn.icon:hover:not(:disabled){background:var(--violet-dark)}
+  & #undoBtn,& #redoBtn{background:var(--orange);color:var(--ink)}
+  & #undoBtn:hover:not(:disabled),& #redoBtn:hover:not(:disabled){background:var(--ink);color:var(--orange)}
   & .zoom{font-weight:500}
 
   /* tool rail: ink strip, the active tool tilts out as a red plane */
@@ -246,6 +248,7 @@ kbd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);bord
   /* status chips and toast */
   & .status span{background:var(--violet);color:var(--cream);border:0;border-radius:0}
   & #coords{background:var(--pink);color:var(--ink)}
+  & #hint{background:var(--orange);color:var(--ink)}
   & .toast{border-radius:0;background:var(--ink);color:var(--cream);box-shadow:5px 5px 0 var(--pink)}
   & .drop{border-radius:0;border:3px dashed var(--ink)}
 
@@ -667,7 +670,7 @@ const HINTS={select:'Click a shape to edit it, drag on empty space to box-select
 
 /* ---------- paint helpers ---------- */
 /* Preset swatches: the Picasso palette. */
-const PALETTE=['#000000','#ffffff','#3b2a20','#d7261e','#e8772e','#f2b705','#b05cc8','#0b8f5a','#3fa7d6','#1e3fae','#7a2e8e','#ff4fa3','#f4ecd8','#39ff14'];
+const PALETTE=['#000000','#ffffff','#3b2a20','#d7261e','#ff7a1a','#f2b705','#b05cc8','#0b8f5a','#3fa7d6','#1e3fae','#7a2e8e','#ff4fa3','#f4ecd8','#39ff14'];
 const c2=document.createElement('canvas').getContext('2d');
 function toHex(v){if(!v||v==='none'||/^url|currentcolor|inherit/i.test(v))return null;c2.fillStyle='#000';c2.fillStyle=v;const o=c2.fillStyle;return/^#[0-9a-f]{6}$/i.test(o)?o:null;}
 const getP=(el,p)=>el.style.getPropertyValue(p)||el.getAttribute(p);
