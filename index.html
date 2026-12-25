@@ -614,14 +614,17 @@ function updateNodeXY(){const nx=document.getElementById('nX'),ny=document.getEl
   const q=nodeDocPos(nodeEdit.sel);if(document.activeElement!==nx)nx.value=r2(q.x);if(document.activeElement!==ny)ny.value=r2(q.y);}
 
 /* ---------- view ---------- */
+/* Zoom range: 1% to 10,000,000%. Deeper than that the browser's float precision makes shapes jitter. */
+const ZMIN=.01,ZMAX=1e5;
+const zoomText=z=>{const p=z*100;return p<10000?Math.round(p)+'%':new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(p)+'%';};
 function applyView(){const W=wrap.clientWidth,H=wrap.clientHeight;if(!W||!H)return;
   stage.setAttribute('viewBox',`${view.x} ${view.y} ${W/view.z} ${H/view.z}`);
   gridPath.setAttribute('stroke-width',1/view.z);
   gridRect.style.display=opts.grid&&view.z*GRID>=5?'':'none';
-  $('#zoomLabel').textContent=Math.round(view.z*100)+'%';drawOverlay();}
+  $('#zoomLabel').textContent=zoomText(view.z);drawOverlay();}
 function fit(){const W=wrap.clientWidth,H=wrap.clientHeight;if(!W||!H)return;
-  view.z=clamp(Math.min((W-56)/doc.w,(H-72)/doc.h),.05,32);view.x=doc.w/2-W/view.z/2;view.y=doc.h/2-H/view.z/2;applyView();}
-function zoomAt(f,cx,cy){const p={x:view.x+cx/view.z,y:view.y+cy/view.z};view.z=clamp(view.z*f,.05,32);view.x=p.x-cx/view.z;view.y=p.y-cy/view.z;applyView();}
+  view.z=clamp(Math.min((W-56)/doc.w,(H-72)/doc.h),ZMIN,ZMAX);view.x=doc.w/2-W/view.z/2;view.y=doc.h/2-H/view.z/2;applyView();}
+function zoomAt(f,cx,cy){const p={x:view.x+cx/view.z,y:view.y+cy/view.z};view.z=clamp(view.z*f,ZMIN,ZMAX);view.x=p.x-cx/view.z;view.y=p.y-cy/view.z;applyView();}
 function toDoc(e){const rc=wrap.getBoundingClientRect();return{x:view.x+(e.clientX-rc.left-wrap.clientLeft)/view.z,y:view.y+(e.clientY-rc.top-wrap.clientTop)/view.z};}
 function setPaper(){for(const el of[paper,gridRect]){el.setAttribute('width',doc.w);el.setAttribute('height',doc.h);}
   updateTitle();}
